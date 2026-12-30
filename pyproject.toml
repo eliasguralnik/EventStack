@@ -1,6 +1,6 @@
 [project]
 name = "eventstack"
-version = "0.1.0"
+version = "0.2.0"
 description = "A modular Python framework for MQTT and WebSocket applications"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -9,6 +9,9 @@ dependencies = [
     "pydantic>=2,<3",
     "websockets>=14",
 ]
+
+[project.scripts]
+eventstack = "eventstack.cli:main"
 
 [build-system]
 requires = ["uv_build>=0.13,<0.14"]
