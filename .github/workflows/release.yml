@@ -1,0 +1,45 @@
+name: EventStack
+on:
+  push:
+  pull_request:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.4"
+          python-version: "3.11"
+      - run: uv run --locked python -m unittest discover -s tests
+      - run: uv build
+      - run: uv run --isolated --no-project --with dist/*.whl python -I -m unittest discover -s tests
+      - if: github.event_name == 'release'
+        run: test "$GITHUB_REF_NAME" = "v$(uv version --short)"
+      - if: github.event_name == 'release'
+        uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: dist/eventstack-*
+
+  publish:
+    if: github.event_name == 'release' && !github.event.release.prerelease
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
