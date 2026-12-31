@@ -20,6 +20,7 @@ jobs:
           version: "0.13.4"
           python-version: "3.11"
       - run: uv run --locked python -m unittest discover -s tests
+      - run: uv run --locked --all-extras python -m unittest discover -s tests
       - run: uv build
       - run: uv run --isolated --no-project --with dist/*.whl python -I -m unittest discover -s tests
       - if: github.event_name == 'release'

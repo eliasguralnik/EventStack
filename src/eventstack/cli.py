@@ -1,37 +1,105 @@
 """Project and module generators for EventStack."""
 
 import argparse
+import json
 import keyword
+import os
 import re
+import subprocess
+import runpy
+import sys
+import tomllib
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-MAIN = '''import asyncio
+MAIN = '''from eventstack import EventStack
 
-from eventstack import Container, register_modules
-from eventstack.lifecycle import LifecycleManager
-
+from config import config
 from main_module import MainModule
 
 
-async def main():
-    container = Container()
-    register_modules(MainModule, container)
-    lifecycle = container.resolve(LifecycleManager)
-    try:
-        await lifecycle.startup()
-        print("Listening on ws://127.0.0.1:8765", flush=True)
-        await asyncio.Event().wait()
-    finally:
-        await lifecycle.shutdown()
-
-
 if __name__ == "__main__":
-    try:
-        asyncio.run(main())
-    except KeyboardInterrupt:
-        pass
+    EventStack(MainModule, config=config).run()
 '''
+
+CONFIG = '''import eventstack as es
+
+# Optional prefix: es.MQTT(env_prefix="DEVICE")
+# Custom names: es.MQTT(host=es.env("DEVICE_HOST"), port=es.env("PORT", default=1883))
+
+
+config = es.EventStackConfig(
+    transports={
+        # eventstack: transports
+    },
+)
+'''
+
+PROTOCOLS = {
+    "mqtt": "MQTT()",
+    "websocket": "WebSocket()",
+    "http": "HTTP()",
+    "grpc": "GRPC()",
+    "kafka": "Kafka()",
+    "rabbit": "RabbitMQ()",
+    "redis": "Redis()",
+    "nats": "NATS()",
+}
+ALIASES = {"ws": "websocket", "rabbitmq": "rabbit", "sse": "http"}
+
+
+def add_protocols(root: Path, requested: list[str]) -> None:
+    manifest = root / "pyproject.toml"
+    if not manifest.is_file():
+        raise ValueError("Run eventstack add in the project root")
+    project = tomllib.loads(manifest.read_text(encoding="utf-8-sig")).get("project", {})
+    requirements = [
+        match for dep in project.get("dependencies", [])
+        if (match := re.fullmatch(r"eventstack(?:\[([^]]*)\])?(\s*[<>=!~][^;]*)?", dep, re.I))
+    ]
+    if len(requirements) != 1:
+        raise ValueError("Expected one eventstack dependency in pyproject.toml")
+    existing, version = requirements[0].groups()
+    extras = {x.strip() for x in (existing or "").split(",") if x.strip()}
+    names = list(dict.fromkeys(ALIASES.get(x, x) for x in requested))
+    if "all" in names:
+        names = list(PROTOCOLS)
+    if "all" not in extras:
+        extras.update(names)
+    spec = f"eventstack[{','.join(sorted(extras))}]{version or ''}"
+
+    path = root / "config.py"
+    source = path.read_text(encoding="utf-8-sig") if path.is_file() else ""
+    marker = "        # eventstack: transports"
+    generated = source.count(marker) == 1 and "import eventstack as es" in source
+    updated = source
+    if generated:
+        for name in names:
+            expr = PROTOCOLS[name]
+            if any(f"es.{expr.split('(')[0]}(" in line for line in updated.splitlines()
+                   if not line.lstrip().startswith("#")):
+                continue
+            if name == "http" and "sse" in requested:
+                expr = "HTTP(sse=True)"
+            updated = updated.replace(marker, f'        "{name}": es.{expr},\n' + marker)
+        if "sse" in requested:
+            updated = updated.replace('"http": es.HTTP(),', '"http": es.HTTP(sse=True),')
+        compile(updated, str(path), "exec")
+
+    try:
+        subprocess.run(["uv", "add", spec], cwd=root, check=True)
+    except FileNotFoundError as exc:
+        raise ValueError("Install uv to manage project dependencies") from exc
+    except subprocess.CalledProcessError as exc:
+        raise ValueError("uv add failed. Check the output above.") from exc
+    if generated and updated != source:
+        path.write_text(updated, encoding="utf-8")
+    print("Installed:", ", ".join(names))
+    if not generated:
+        print("Custom config.py left unchanged. Configure the transports there.")
+    elif "sse" in requested and "sse=True" not in updated:
+        print("Set sse=True on your HTTP listener in config.py.")
+
 
 MAIN_MODULE = '''from eventstack import Module
 
@@ -101,16 +169,28 @@ def register(source: str, name: str, prefix: str) -> str:
 def create_project(root: Path) -> None:
     files = {
         "main.py": MAIN,
+        "config.py": CONFIG,
         "main_module.py": MAIN_MODULE,
         "modules/__init__.py": "",
         "pyproject.toml": '''[project]
 name = "eventstack-app"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = ["eventstack>=0.2,<0.3"]
+dependencies = ["eventstack>=0.3,<0.4"]
 ''',
         ".gitignore": ".venv/\n__pycache__/\n.env\n",
     }
+    # Keep projects generated from a local checkout on that checkout until release.
+    checkout = Path(__file__).resolve().parents[2]
+    if (checkout / "src/eventstack/cli.py").resolve() == Path(__file__).resolve() and (checkout / "pyproject.toml").is_file():
+        try:
+            source = os.path.relpath(checkout, root)
+        except ValueError:
+            source = str(checkout)
+        files["pyproject.toml"] += (
+            "\n[tool.uv.sources]\n"
+            f"eventstack = {{ path = {json.dumps(source)}, editable = true }}\n"
+        )
     for name in files:
         if (root / name).exists() or (root / name).is_symlink():
             raise ValueError(f"Already exists: {root / name}")
@@ -164,6 +244,10 @@ def main(argv=None):
     new = commands.add_parser("new", help="Create a starter project")
     new.add_argument("directory", type=Path)
     commands.add_parser("init", help="Initialize the current directory")
+    check = commands.add_parser("env", help="Validate config.py without starting transports")
+    check.add_argument("operation", choices=["check"])
+    add = commands.add_parser("add", help="Install protocols in this uv project")
+    add.add_argument("protocols", nargs="+", choices=[*PROTOCOLS, *ALIASES, "all"])
     generate = commands.add_parser("generate", aliases=["g"], help="Generate a module")
     generate.add_argument("kind", choices=["module", "m"])
     generate.add_argument("name")
@@ -172,7 +256,21 @@ def main(argv=None):
         if args.command in ("new", "init"):
             root = getattr(args, "directory", Path.cwd())
             create_project(root)
-            print(f"Created project in {root}. Run python main.py there.")
+            print(f"Created project in {root}. Choose protocols there with uv run eventstack add websocket")
+        elif args.command == "env":
+            from .application import EventStackConfig
+            sys.path.insert(0, str(Path.cwd()))
+            try:
+                config = runpy.run_path("config.py").get("config")
+                if not isinstance(config, EventStackConfig):
+                    raise ValueError("Expected config = EventStackConfig(...) in config.py")
+            except (ValueError, OSError, ImportError) as exc:
+                parser.exit(1, f"Configuration error: {exc}\n")
+            finally:
+                sys.path.pop(0)
+            print("Environment and configuration OK")
+        elif args.command == "add":
+            add_protocols(Path.cwd(), args.protocols)
         else:
             generate_module(Path.cwd(), args.name)
     except (ValueError, SyntaxError, OSError) as error:

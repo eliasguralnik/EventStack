@@ -1,12 +1,12 @@
+from __future__ import annotations
+
 import logging
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from websockets.asyncio.server import Server, ServerConnection
 
 from pydantic import ValidationError
-from websockets.asyncio.server import (
-    Server,
-    ServerConnection,
-    serve,
-)
-from websockets.exceptions import ConnectionClosed
 from ..lifecycle import OnStartup, OnShutdown
 from .dispatcher import Dispatcher
 from .dto import ApiRequest, ApiResponse
@@ -32,6 +32,8 @@ class WebSocketServer:
         
         if self._server is not None:
             return
+
+        from websockets.asyncio.server import serve
 
         self._server = await serve(
             self._handle_connection,
@@ -64,6 +66,8 @@ class WebSocketServer:
         connection: ServerConnection,
     ) -> None:
         
+        from websockets.exceptions import ConnectionClosed
+
         logger.info(
             "Client connected: %s",
             connection.remote_address,

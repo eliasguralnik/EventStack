@@ -1,0 +1,14 @@
+## EventStack 0.3.0
+
+- Choose transports with `eventstack add mqtt websocket` or install individual extras. HTTP RPC, SSE, gRPC with JSON payloads, Kafka, RabbitMQ, Redis Pub/Sub and NATS are available alongside MQTT and WebSocket.
+- Configure named connections with `EventStackConfig`. Use `env_prefix`, explicit `env()` bindings and `eventstack env check` to validate settings before startup.
+- Use `@Subscribe`, `@Publish` and an injectable `Publisher` with a named broker, broker type or default broker.
+
+## Upgrading from 0.2
+
+- Update the project dependency to `eventstack[mqtt,websocket]>=0.3,<0.4` if you use both drivers. Core installations no longer include either driver.
+- Configure `WebSocket()` explicitly in `EventStackConfig` or pass `websocket=True` to the low-level `register_modules` function.
+- With multiple brokers, set `default_broker` or specify `broker=`. A single broker is selected automatically.
+- Review your existing config.py manually. The CLI only adds defaults to marked starter configurations.
+
+HTTP and gRPC expose the application dispatcher on loopback by default. They do not include authentication or TLS.

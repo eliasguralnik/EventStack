@@ -5,6 +5,7 @@ from .lifecycle import LifecycleManager
 def register_modules(
     root: type,
     container: Container,
+    *, websocket: bool = False, on_controller=None, on_instance=None,
 ) -> None:
 
     visited: set[type] = set()
@@ -17,7 +18,8 @@ def register_modules(
     container.register_provider(WebSocketServer)
     lifecycle = LifecycleManager()
     container.register_instance(LifecycleManager, lifecycle)
-    lifecycle.register(container.resolve(WebSocketServer))
+    if websocket:
+        lifecycle.register(container.resolve(WebSocketServer))
     
     def visit(module: type) -> None:
 
@@ -46,8 +48,14 @@ def register_modules(
 
     for provider in providers:
         instance = container.resolve(provider)
+        if on_instance is not None:
+            on_instance(instance)
         lifecycle.register(instance)
 
     for controller in controllers:
         instance = container.resolve(controller)
+        if on_instance is not None:
+            on_instance(instance)
         api_router.register_controller(instance)
+        if on_controller is not None:
+            on_controller(instance)

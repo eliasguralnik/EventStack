@@ -4,6 +4,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 import eventstack
@@ -30,11 +31,13 @@ class CliTests(unittest.TestCase):
             code = """
 import sys
 sys.path[:0] = ['.', sys.argv[1]]
-from main import Container, register_modules, MainModule, asyncio
+import asyncio
+from main import EventStack, MainModule, config
+from eventstack import WebSocket
 from eventstack.api import Dispatcher, ApiRequest
 
-container = Container()
-register_modules(MainModule, container)
+assert config.transports == {}
+container = EventStack(MainModule, config).container
 assert [m.__name__ for m in MainModule.__module_imports__] == ['UsersModule', 'OrderItemsModule']
 for prefix in ('users', 'order_items'):
     request = ApiRequest(id='1', action=prefix + '.hello', data={'name': 'Ada'})
@@ -61,6 +64,21 @@ for prefix in ('users', 'order_items'):
             main(["init"])
         self.assertEqual(service.read_text(), "custom")
         self.assertEqual(Path("main_module.py").read_bytes(), app)
+
+    @patch("eventstack.cli.subprocess.run")
+    def test_protocol_selection(self, run):
+        main(["init"])
+        main(["add", "mqtt", "ws", "mqtt"])
+        run.assert_called_with(["uv", "add", "eventstack[mqtt,websocket]>=0.3,<0.4"], cwd=Path.cwd(), check=True)
+        config = Path("config.py")
+        main(["add", "mqtt"])
+        self.assertEqual(config.read_text().count("es.MQTT()"), 1)
+        self.assertIn("es.WebSocket()", config.read_text())
+        config.write_text("# custom")
+        main(["add", "redis"])
+        self.assertEqual(config.read_text(), "# custom")
+        with self.assertRaises(SystemExit):
+            main(["add", "unknown"])
 
     def test_missing_registration_marker(self):
         main(["init"])

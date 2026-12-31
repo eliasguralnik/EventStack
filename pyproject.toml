@@ -1,14 +1,24 @@
 [project]
 name = "eventstack"
-version = "0.2.0"
-description = "A modular Python framework for MQTT and WebSocket applications"
+version = "0.3.0"
+description = "Modular async Python framework for messaging and RPC applications"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-    "faststream[mqtt]>=0.7,<0.8",
     "pydantic>=2,<3",
-    "websockets>=14",
+    "python-dotenv>=1,<2",
 ]
+
+[project.optional-dependencies]
+mqtt = ["faststream[mqtt]>=0.7,<0.8"]
+websocket = ["websockets>=14"]
+kafka = ["faststream[kafka]>=0.7,<0.8"]
+rabbit = ["faststream[rabbit]>=0.7,<0.8"]
+redis = ["faststream[redis]>=0.7,<0.8"]
+nats = ["faststream[nats]>=0.7,<0.8"]
+http = ["aiohttp>=3.10,<4"]
+grpc = ["grpcio>=1.60,<2"]
+all = ["websockets>=14", "faststream[mqtt,kafka,rabbit,redis,nats]>=0.7,<0.8", "aiohttp>=3.10,<4", "grpcio>=1.60,<2"]
 
 [project.scripts]
 eventstack = "eventstack.cli:main"
