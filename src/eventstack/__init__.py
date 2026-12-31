@@ -1,8 +1,8 @@
 from .app import EventStack
 from .config import EventStackConfig
-from .core import Container, Inject, Module, register_modules
+from .core import Container, Module, Provider, Scope, provide, register_modules
 from .environment import env
-from .messaging import Publish, Publisher, Subscribe
+from .messaging import Inject, Publish, Publisher, Subscribe
 from .transports import (
     Events,
     GRPC,
@@ -28,13 +28,16 @@ __all__ = [
     "MQTT",
     "Module",
     "NATS",
+    "Provider",
     "Publish",
     "Publisher",
     "RabbitMQ",
     "Redis",
+    "Scope",
     "Subscribe",
     "Transport",
     "WebSocket",
     "env",
+    "provide",
     "register_modules",
 ]

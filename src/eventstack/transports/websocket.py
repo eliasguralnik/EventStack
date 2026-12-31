@@ -20,8 +20,16 @@ logger = logging.getLogger(__name__)
 
 
 class WebSocketServer:
-    def __init__(self, dispatcher: Dispatcher) -> None:
+    def __init__(
+        self,
+        dispatcher: Dispatcher,
+        *,
+        transport_name: str | None = None,
+        transport_type: type | None = None,
+    ) -> None:
         self.dispatcher = dispatcher
+        self._transport_name = transport_name
+        self._transport_type = transport_type
         self._server: WSServer | None = None
 
     @OnStartup()
@@ -110,7 +118,11 @@ class WebSocketServer:
                 error="Invalid request",
             )
 
-        return await self.dispatcher.dispatch(request)
+        return await self.dispatcher.dispatch(
+            request,
+            transport=self._transport_name,
+            transport_type=self._transport_type,
+        )
 
 
 class WebSocket(Server):
@@ -118,7 +130,11 @@ class WebSocket(Server):
 
     @asynccontextmanager
     async def open(self, app, name):
-        server = WebSocketServer(app.container.resolve(Dispatcher))
+        server = WebSocketServer(
+            app.container.resolve(Dispatcher),
+            transport_name=name,
+            transport_type=type(self),
+        )
         await server.start(self.host, self.port)
         try:
             yield server

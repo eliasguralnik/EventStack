@@ -192,12 +192,13 @@ class TestStack:
             raise ValueError(f"No subscriber registered for topic: {topic}")
 
         results: list[Any] = []
-        for name, reply, method in matches:
-            handler = validate_call(method, config=ConfigDict(strict=True))
-            result = await handler(**data)
-            results.append(result)
-            if reply:
-                await app.publisher._clients[name].publish({"data": result}, reply)
+        async with app.container.scope():
+            for name, reply, method in matches:
+                handler = validate_call(method, config=ConfigDict(strict=True))
+                result = await handler(**data)
+                results.append(result)
+                if reply:
+                    await app.publisher._clients[name].publish({"data": result}, reply)
         return results
 
     async def __aenter__(self) -> Self:

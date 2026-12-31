@@ -50,7 +50,7 @@ class Events:
 
 
 @asynccontextmanager
-async def http_server(settings, container):
+async def http_server(settings, container, name=None):
     from aiohttp import web
     dispatcher = container.resolve(Dispatcher)
 
@@ -61,7 +61,7 @@ async def http_server(settings, container):
             message = ApiRequest.model_validate_json(await request.read())
         except ValidationError:
             raise web.HTTPBadRequest(text="Invalid request") from None
-        result = await dispatcher.dispatch(message)
+        result = await dispatcher.dispatch(message, transport=name, transport_type=type(settings))
         status = 200 if result.success else 404 if result.error == "Endpoint not found" else 500
         return web.Response(text=result.model_dump_json(), status=status, content_type="application/json")
 
@@ -84,5 +84,5 @@ class HTTP(Server):
 
     @asynccontextmanager
     async def open(self, app, name):
-        async with http_server(self, app.container) as runner:
+        async with http_server(self, app.container, name=name) as runner:
             yield runner

@@ -1,3 +1,12 @@
+## EventStack 0.5.0
+
+- Added custom providers via `provide(token, use_class=..., use_value=..., use_factory=...)` with automatic DI for factories and Protocol/ABC bindings.
+- Added DI scopes (`Scope.SINGLETON`, `Scope.REQUEST`, `Scope.TRANSIENT`), automatic request-scope propagation, isolated `async with container.scope():` contexts, guaranteed `aclose()`/`close()` cleanup, and request-scoped `@Endpoint` & `@Subscribe` controllers.
+- Added optional module encapsulation with `@Module(..., exports=[...], global_=True)` including re-export support and strict cross-module visibility validation.
+- Added default parameter & `Optional` (`T | None = None`) support in DI, full dependency chains and cycle paths in container errors, duplicate provider conflict detection, and thread-safe resolution.
+- Made `eventstack.core` completely protocol-agnostic (removed legacy v0.2 broker/WebSocket coupling from `core/` and moved `Inject` to `messaging/`).
+- Added `@Endpoint(..., transport=...)` filtering by transport name or transport class across HTTP, WebSocket, and gRPC servers.
+
 ## EventStack 0.4.0
 
 - Reorganized the framework into clean internal packages (`core`, `api`, `messaging`, `transports`, `lifecycle`, `cli`, `testing`) while preserving all public imports.

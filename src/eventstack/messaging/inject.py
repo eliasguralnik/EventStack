@@ -1,6 +1,6 @@
 from typing import Annotated, TypeVar
 
-from .container import Container
+from ..core.container import Container
 
 
 T = TypeVar("T")

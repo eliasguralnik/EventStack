@@ -1,11 +1,13 @@
 from .container import Container
-from .inject import Inject
 from .loader import register_modules
 from .module import Module
+from .provider import Provider, Scope, provide
 
 __all__ = [
     "Container",
-    "Inject",
     "Module",
+    "Provider",
+    "Scope",
+    "provide",
     "register_modules",
 ]

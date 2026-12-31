@@ -3,8 +3,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 from pydantic import ValidationError
 
-from eventstack import EventStack, EventStackConfig, Module, MQTT, Subscribe, WebSocket
-from eventstack.api import Controller
+from eventstack import EventStack, EventStackConfig, HTTP, Module, MQTT, Subscribe, WebSocket
+from eventstack.api import ApiRequest, Controller, Dispatcher, Endpoint
 
 
 @Controller("demo")
@@ -70,3 +70,47 @@ class TransportTests(unittest.IsolatedAsyncioTestCase):
                     self.fail()
             first.stop.assert_awaited_once()
             second.stop.assert_awaited_once()
+
+    async def test_endpoint_transport_filtering(self):
+        @Controller("devices")
+        class Devices:
+            @Endpoint("any")
+            async def any_transport(self):
+                return "any"
+
+            @Endpoint("http_only", transport="http")
+            async def http_only(self):
+                return "http"
+
+            @Endpoint("ws_only", transport=WebSocket)
+            async def ws_only(self):
+                return "ws"
+
+        @Module(controllers=[Devices])
+        class Root:
+            pass
+
+        dispatcher = EventStack(Root, EventStackConfig()).container.resolve(Dispatcher)
+
+        # Unrestricted endpoint works on all transports
+        self.assertTrue((await dispatcher.dispatch(ApiRequest(id="1", action="devices.any"), transport="http", transport_type=HTTP)).success)
+        self.assertTrue((await dispatcher.dispatch(ApiRequest(id="2", action="devices.any"), transport="ws", transport_type=WebSocket)).success)
+
+        # Name-restricted endpoint ("http")
+        res_ok = await dispatcher.dispatch(ApiRequest(id="3", action="devices.http_only"), transport="http", transport_type=HTTP)
+        res_blocked = await dispatcher.dispatch(ApiRequest(id="4", action="devices.http_only"), transport="ws", transport_type=WebSocket)
+        self.assertTrue(res_ok.success)
+        self.assertEqual(res_ok.data, "http")
+        self.assertFalse(res_blocked.success)
+        self.assertEqual(res_blocked.error, "Endpoint not found")
+
+        # Type-restricted endpoint (WebSocket)
+        res_ws = await dispatcher.dispatch(ApiRequest(id="5", action="devices.ws_only"), transport="live_ws", transport_type=WebSocket)
+        res_http = await dispatcher.dispatch(ApiRequest(id="6", action="devices.ws_only"), transport="http", transport_type=HTTP)
+        self.assertTrue(res_ws.success)
+        self.assertEqual(res_ws.data, "ws")
+        self.assertFalse(res_http.success)
+        self.assertEqual(res_http.error, "Endpoint not found")
+
+        with self.assertRaises(ValueError):
+            Endpoint("bad", transport="  ")

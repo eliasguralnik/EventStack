@@ -1,18 +1,29 @@
 import logging
 
+from ..core.container import Container
 from .dto import ApiRequest, ApiResponse
 from .router import ApiRouter
-
 
 logger = logging.getLogger(__name__)
 
 
 class Dispatcher:
-    def __init__(self, router: ApiRouter) -> None:
+    def __init__(self, router: ApiRouter, container: Container | None = None) -> None:
         self.router = router
+        self.container = container
 
-    async def dispatch(self, request: ApiRequest) -> ApiResponse:
-        handler = self.router.resolve(request.action)
+    async def dispatch(
+        self,
+        request: ApiRequest,
+        *,
+        transport: str | None = None,
+        transport_type: type | None = None,
+    ) -> ApiResponse:
+        handler = self.router.resolve(
+            request.action,
+            transport_name=transport,
+            transport_type=transport_type,
+        )
 
         if handler is None:
             return ApiResponse(
@@ -22,7 +33,11 @@ class Dispatcher:
             )
 
         try:
-            result = await handler(**request.data)
+            if self.container is not None:
+                async with self.container.scope():
+                    result = await handler(**request.data)
+            else:
+                result = await handler(**request.data)
 
             return ApiResponse(
                 id=request.id,

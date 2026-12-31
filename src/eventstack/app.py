@@ -6,6 +6,7 @@ import os
 import signal
 import threading
 from contextlib import AsyncExitStack, asynccontextmanager
+from functools import wraps
 from typing import Any
 
 from .config import EventStackConfig
@@ -36,8 +37,13 @@ class EventStack:
             default_broker=config.default_broker,
         )
         self.container.register_instance(Publisher, self.publisher)
-        register_modules(root, self.container, on_controller=self._bind,
-                         on_instance=self.publisher._bind)
+        register_modules(
+            root,
+            self.container,
+            on_controller=self._bind,
+            on_scoped_controller=self._bind_scoped,
+            on_instance=self.publisher._bind,
+        )
 
     @classmethod
     def test(cls, root: type, config: EventStackConfig | None = None):
@@ -52,6 +58,34 @@ class EventStack:
                     if any(route[0] == topic for route in routes):
                         raise ValueError(f"Duplicate topic {topic} on {name}")
                     routes.append((topic, reply, method))
+
+    def _bind_scoped(self, controller_cls):
+        for method_name, func in inspect.getmembers(controller_cls, inspect.isfunction):
+            subscriptions = getattr(func, "__subscriptions__", ())
+            if not subscriptions:
+                continue
+
+            sig = inspect.signature(func)
+            params = list(sig.parameters.values())[1:]
+
+            def _make_handler(name: str, raw_func, clean_sig):
+                @wraps(raw_func)
+                async def handler(**kwargs):
+                    async with self.container.scope():
+                        instance = self.container.resolve(controller_cls)
+                        self.publisher._bind(instance)
+                        return await getattr(instance, name)(**kwargs)
+
+                handler.__signature__ = clean_sig
+                return handler
+
+            bound = _make_handler(method_name, func, sig.replace(parameters=params))
+            for topic, reply, broker in subscriptions:
+                for target_name in self.publisher._targets(broker, subscription=True):
+                    routes = self.subscriptions[target_name]
+                    if any(route[0] == topic for route in routes):
+                        raise ValueError(f"Duplicate topic {topic} on {target_name}")
+                    routes.append((topic, reply, bound))
 
     @asynccontextmanager
     async def lifespan(self):

@@ -9,7 +9,7 @@ from .base import Port, Server
 
 
 @asynccontextmanager
-async def grpc_server(settings, container):
+async def grpc_server(settings, container, name=None):
     import grpc
     dispatcher = container.resolve(Dispatcher)
 
@@ -18,7 +18,7 @@ async def grpc_server(settings, container):
             message = ApiRequest.model_validate_json(data)
         except ValidationError:
             await context.abort(grpc.StatusCode.INVALID_ARGUMENT, "Invalid request")
-        result = await dispatcher.dispatch(message)
+        result = await dispatcher.dispatch(message, transport=name, transport_type=type(settings))
         return result.model_dump_json().encode()
 
     server = grpc.aio.server()
@@ -38,5 +38,5 @@ class GRPC(Server):
 
     @asynccontextmanager
     async def open(self, app, name):
-        async with grpc_server(self, app.container) as server:
+        async with grpc_server(self, app.container, name=name) as server:
             yield server
