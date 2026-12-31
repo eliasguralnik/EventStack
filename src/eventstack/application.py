@@ -1,5 +1,9 @@
 import asyncio
 import inspect
+import logging
+import os
+import signal
+import threading
 from contextlib import AsyncExitStack, asynccontextmanager
 from typing import Annotated
 
@@ -248,6 +252,7 @@ class EventStack:
         lifecycle = self.container.resolve(LifecycleManager)
         async with AsyncExitStack() as stack:
             for name, transport in self.transports.items():
+                logging.getLogger(__name__).debug("Starting %s (%s)", name, type(transport).__name__)
                 try:
                     await stack.enter_async_context(transport.open(self, name))
                 except ImportError as exc:
@@ -260,10 +265,51 @@ class EventStack:
     async def serve(self):
         async with self.lifespan():
             print("EventStack ready:", ", ".join(self.transports), flush=True)
-            await asyncio.Event().wait()
+            if os.name == "nt":
+                # Let Python process console signals even with no active sockets.
+                while True:
+                    await asyncio.sleep(0.5)
+            else:
+                await asyncio.Event().wait()
 
     def run(self):
-        try:
-            asyncio.run(self.serve())
-        except KeyboardInterrupt:
-            pass
+        dev = os.environ.pop("_EVENTSTACK_DEV", None) == "1"
+        if dev:
+            logging.basicConfig(format="[%(name)s] %(levelname)s %(message)s")
+            logging.getLogger("eventstack").setLevel(logging.DEBUG)
+        with asyncio.Runner() as runner:
+            loop = runner.get_loop()
+            task = loop.create_task(self.serve())
+            stopping = False
+
+            def stop(*_):
+                nonlocal stopping
+                if not stopping:
+                    stopping = True
+                    loop.call_soon_threadsafe(task.cancel)
+
+            def watch_parent():
+                try:
+                    os.read(0, 1)
+                finally:
+                    if not loop.is_closed():
+                        stop()
+
+            signals = {}
+            if threading.current_thread() is threading.main_thread():
+                for sig in (signal.SIGINT, signal.SIGTERM):
+                    signals[sig] = signal.signal(sig, stop)
+            if dev:
+                threading.Thread(target=watch_parent, daemon=True).start()
+
+            async def wait():
+                await task
+
+            try:
+                runner.run(wait())
+            except asyncio.CancelledError:
+                if not stopping:
+                    raise
+            finally:
+                for sig, handler in signals.items():
+                    signal.signal(sig, handler)

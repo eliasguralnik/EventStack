@@ -69,7 +69,7 @@ for prefix in ('users', 'order_items'):
     def test_protocol_selection(self, run):
         main(["init"])
         main(["add", "mqtt", "ws", "mqtt"])
-        run.assert_called_with(["uv", "add", "eventstack[mqtt,websocket]>=0.3,<0.4"], cwd=Path.cwd(), check=True)
+        run.assert_called_with(["uv", "add", "eventstack[mqtt,websocket]>=0.3.1,<0.4"], cwd=Path.cwd(), check=True)
         config = Path("config.py")
         main(["add", "mqtt"])
         self.assertEqual(config.read_text().count("es.MQTT()"), 1)

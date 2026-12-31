@@ -1,3 +1,12 @@
+## EventStack 0.3.1
+
+- Run the project once with `eventstack start`.
+- Use `eventstack start dev` or `eventstack dev` for automatic restarts after Python or .env changes. The watcher stays active after application errors and allows time for shutdown hooks.
+- Run unittest discovery with `eventstack start test`. Failed or empty suites return a nonzero exit code.
+- New projects include a starter test in `tests/test_app.py`.
+
+Upgrade with `uv lock --upgrade-package eventstack` followed by `uv sync` in projects allowing 0.3.1. Existing transport extras remain optional.
+
 ## EventStack 0.3.0
 
 - Choose transports with `eventstack add mqtt websocket` or install individual extras. HTTP RPC, SSE, gRPC with JSON payloads, Kafka, RabbitMQ, Redis Pub/Sub and NATS are available alongside MQTT and WebSocket.

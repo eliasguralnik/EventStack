@@ -6,14 +6,14 @@ EventStack wires services into controllers using constructor type hints.
 ## Create an application
 
 With Python 3.11+ and uv, run these commands from the directory where you
-want to create your project. Use the EventStack 0.3 CLI.
+want to create your project. Use EventStack 0.3.1 or later.
 
 ```sh
-uvx --from "eventstack>=0.3,<0.4" eventstack new my-app
+uvx --from "eventstack>=0.3.1,<0.4" eventstack new my-app
 cd my-app
 uv run eventstack add websocket
 uv run eventstack g module users
-uv run python main.py
+uv run eventstack start dev
 ```
 
 If you already have EventStack installed in an active environment, use
@@ -47,7 +47,28 @@ Connect a non-browser WebSocket client without an Origin header to
 ```
 
 The response contains `"data":"Hello, Ada!"`.
-Stop the server with Ctrl+C and restart after changes.
+## Running an application
+
+From the directory containing main.py use `eventstack start` to run once, or
+`eventstack start dev` to watch for changes. Use `uv run eventstack start` or
+`uv run eventstack start dev` to synchronize dependencies before launch. A standalone
+CLI prefers the project's .venv when present. Install the current framework
+in that environment too. Both commands run the project's own main.py.
+
+The shorter `eventstack dev` remains available. Run `eventstack start test`
+to run unittest cases in tests/test*.py once without starting main.py.
+Failed tests or an empty suite return a nonzero exit code.
+
+Development mode starts a separate worker with EventStack debug logging.
+It watches Python files and .env recursively, groups rapid saves and restarts
+after edits, creation or deletion. Hidden directories, virtual environments,
+build output, node_modules and bytecode caches are ignored. An application
+error leaves the watcher waiting for a fix. Changes to dependencies require
+a fresh uv run. Restarting resets process-local state and disconnects clients.
+
+Use Ctrl+C to stop. Run the application with EventStack.run() for managed
+shutdown. The dev supervisor reserves worker stdin for shutdown and waits up
+to eight seconds for cleanup before forcing the worker to stop.
 
 ## Install from source
 

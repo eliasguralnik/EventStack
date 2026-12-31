@@ -172,11 +172,25 @@ def create_project(root: Path) -> None:
         "config.py": CONFIG,
         "main_module.py": MAIN_MODULE,
         "modules/__init__.py": "",
+        "tests/test_app.py": """import unittest
+
+from eventstack import EventStack
+from eventstack.api import Dispatcher
+
+from config import config
+from main_module import MainModule
+
+
+class AppTests(unittest.TestCase):
+    def test_application_wiring(self):
+        app = EventStack(MainModule, config)
+        self.assertIsInstance(app.container.resolve(Dispatcher), Dispatcher)
+""",
         "pyproject.toml": '''[project]
 name = "eventstack-app"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = ["eventstack>=0.3,<0.4"]
+dependencies = ["eventstack>=0.3.1,<0.4"]
 ''',
         ".gitignore": ".venv/\n__pycache__/\n.env\n",
     }
@@ -196,7 +210,10 @@ dependencies = ["eventstack>=0.3,<0.4"]
             raise ValueError(f"Already exists: {root / name}")
     if (root / "modules").exists() or (root / "modules").is_symlink():
         raise ValueError("A modules directory already exists")
+    if (root / "tests").is_symlink() or ((root / "tests").exists() and not (root / "tests").is_dir()):
+        raise ValueError("Expected a tests directory")
     (root / "modules").mkdir(parents=True)
+    (root / "tests").mkdir(exist_ok=True)
     for name, content in files.items():
         with (root / name).open("x", encoding="utf-8") as file:
             file.write(content)
@@ -241,6 +258,10 @@ def generate_module(root: Path, raw_name: str) -> None:
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="eventstack")
     commands = parser.add_subparsers(dest="command", required=True)
+    start = commands.add_parser("start", help="Run the app, watch for changes or run tests")
+    start.add_argument("mode", nargs="?", choices=("dev", "test"),
+                       help="dev: auto-reload, test: run unittest discovery. Omit to run main.py once.")
+    commands.add_parser("dev", help="Restart main.py when Python files or .env change")
     new = commands.add_parser("new", help="Create a starter project")
     new.add_argument("directory", type=Path)
     commands.add_parser("init", help="Initialize the current directory")
@@ -252,11 +273,17 @@ def main(argv=None):
     generate.add_argument("kind", choices=["module", "m"])
     generate.add_argument("name")
     args = parser.parse_args(argv)
+    if args.command in ("start", "dev"):
+        from .runner import launch
+        mode = "dev" if args.command == "dev" else args.mode
+        if mode != "test" and not Path("main.py").is_file():
+            parser.error("main.py not found. Run this command in the EventStack project root.")
+        return launch(mode)
     try:
         if args.command in ("new", "init"):
             root = getattr(args, "directory", Path.cwd())
             create_project(root)
-            print(f"Created project in {root}. Choose protocols there with uv run eventstack add websocket")
+            print(f"Created project in {root}. Choose protocols with uv run eventstack add websocket, then run uv run eventstack start dev")
         elif args.command == "env":
             from .application import EventStackConfig
             sys.path.insert(0, str(Path.cwd()))
