@@ -1,39 +1,22 @@
-"""Project and module generators for EventStack."""
-
-import argparse
+"""Project, module, and protocol generators for EventStack."""
 import json
 import keyword
 import os
 import re
 import subprocess
-import runpy
-import sys
 import tomllib
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-MAIN = '''from eventstack import EventStack
-
-from config import config
-from main_module import MainModule
-
-
-if __name__ == "__main__":
-    EventStack(MainModule, config=config).run()
-'''
-
-CONFIG = '''import eventstack as es
-
-# Optional prefix: es.MQTT(env_prefix="DEVICE")
-# Custom names: es.MQTT(host=es.env("DEVICE_HOST"), port=es.env("PORT", default=1883))
-
-
-config = es.EventStackConfig(
-    transports={
-        # eventstack: transports
-    },
+from .templates import (
+    CONFIG,
+    MAIN,
+    MAIN_MODULE,
+    PYPROJECT,
+    TEST_APP,
+    module_files,
+    module_test_file,
 )
-'''
 
 PROTOCOLS = {
     "mqtt": "MQTT()",
@@ -101,53 +84,6 @@ def add_protocols(root: Path, requested: list[str]) -> None:
         print("Set sse=True on your HTTP listener in config.py.")
 
 
-MAIN_MODULE = '''from eventstack import Module
-
-# eventstack: imports
-
-
-@Module(imports=[
-    # eventstack: modules
-])
-class MainModule:
-    pass
-'''
-
-
-def module_files(name: str, prefix: str) -> dict[str, str]:
-    return {
-        "__init__.py": "",
-        "service.py": f'''class {prefix}Service:
-    def hello(self, name: str) -> str:
-        return f"Hello, {{name}}!"
-''',
-        "controller.py": f'''from eventstack.api import Controller, Endpoint
-
-from .service import {prefix}Service
-
-
-@Controller("{name}")
-class {prefix}Controller:
-    def __init__(self, service: {prefix}Service):
-        self.service = service
-
-    @Endpoint("hello")
-    async def hello(self, name: str) -> str:
-        return self.service.hello(name)
-''',
-        "module.py": f'''from eventstack import Module
-
-from .controller import {prefix}Controller
-from .service import {prefix}Service
-
-
-@Module(providers=[{prefix}Service], controllers=[{prefix}Controller])
-class {prefix}Module:
-    pass
-''',
-    }
-
-
 def register(source: str, name: str, prefix: str) -> str:
     additions = {
         "# eventstack: imports": f"from modules.{name}.module import {prefix}Module",
@@ -172,31 +108,16 @@ def create_project(root: Path) -> None:
         "config.py": CONFIG,
         "main_module.py": MAIN_MODULE,
         "modules/__init__.py": "",
-        "tests/test_app.py": """import unittest
-
-from eventstack import EventStack
-from eventstack.api import Dispatcher
-
-from config import config
-from main_module import MainModule
-
-
-class AppTests(unittest.TestCase):
-    def test_application_wiring(self):
-        app = EventStack(MainModule, config)
-        self.assertIsInstance(app.container.resolve(Dispatcher), Dispatcher)
-""",
-        "pyproject.toml": '''[project]
-name = "eventstack-app"
-version = "0.1.0"
-requires-python = ">=3.11"
-dependencies = ["eventstack>=0.3.1,<0.4"]
-''',
+        "tests/test_app.py": TEST_APP,
+        "pyproject.toml": PYPROJECT,
         ".gitignore": ".venv/\n__pycache__/\n.env\n",
     }
     # Keep projects generated from a local checkout on that checkout until release.
-    checkout = Path(__file__).resolve().parents[2]
-    if (checkout / "src/eventstack/cli.py").resolve() == Path(__file__).resolve() and (checkout / "pyproject.toml").is_file():
+    checkout = Path(__file__).resolve().parents[3]
+    if (
+        (checkout / "src/eventstack/cli/scaffold.py").resolve() == Path(__file__).resolve()
+        and (checkout / "pyproject.toml").is_file()
+    ):
         try:
             source = os.path.relpath(checkout, root)
         except ValueError:
@@ -246,6 +167,12 @@ def generate_module(root: Path, raw_name: str) -> None:
                 with path.open("x", encoding="utf-8") as file:
                     created.append(path)
                     file.write(content)
+            tests_dir = root / "tests"
+            test_path = tests_dir / f"test_{name}.py"
+            if tests_dir.is_dir() and not tests_dir.is_symlink() and not test_path.exists():
+                with test_path.open("x", encoding="utf-8") as file:
+                    created.append(test_path)
+                    file.write(module_test_file(name, prefix))
             staged.replace(app)
         except OSError:
             for path in created:
@@ -253,56 +180,3 @@ def generate_module(root: Path, raw_name: str) -> None:
             target.rmdir()
             raise
     print(f"Registered {prefix}Module in main_module.py. Try {name}.hello")
-
-
-def main(argv=None):
-    parser = argparse.ArgumentParser(prog="eventstack")
-    commands = parser.add_subparsers(dest="command", required=True)
-    start = commands.add_parser("start", help="Run the app, watch for changes or run tests")
-    start.add_argument("mode", nargs="?", choices=("dev", "test"),
-                       help="dev: auto-reload, test: run unittest discovery. Omit to run main.py once.")
-    commands.add_parser("dev", help="Restart main.py when Python files or .env change")
-    new = commands.add_parser("new", help="Create a starter project")
-    new.add_argument("directory", type=Path)
-    commands.add_parser("init", help="Initialize the current directory")
-    check = commands.add_parser("env", help="Validate config.py without starting transports")
-    check.add_argument("operation", choices=["check"])
-    add = commands.add_parser("add", help="Install protocols in this uv project")
-    add.add_argument("protocols", nargs="+", choices=[*PROTOCOLS, *ALIASES, "all"])
-    generate = commands.add_parser("generate", aliases=["g"], help="Generate a module")
-    generate.add_argument("kind", choices=["module", "m"])
-    generate.add_argument("name")
-    args = parser.parse_args(argv)
-    if args.command in ("start", "dev"):
-        from .runner import launch
-        mode = "dev" if args.command == "dev" else args.mode
-        if mode != "test" and not Path("main.py").is_file():
-            parser.error("main.py not found. Run this command in the EventStack project root.")
-        return launch(mode)
-    try:
-        if args.command in ("new", "init"):
-            root = getattr(args, "directory", Path.cwd())
-            create_project(root)
-            print(f"Created project in {root}. Choose protocols with uv run eventstack add websocket, then run uv run eventstack start dev")
-        elif args.command == "env":
-            from .application import EventStackConfig
-            sys.path.insert(0, str(Path.cwd()))
-            try:
-                config = runpy.run_path("config.py").get("config")
-                if not isinstance(config, EventStackConfig):
-                    raise ValueError("Expected config = EventStackConfig(...) in config.py")
-            except (ValueError, OSError, ImportError) as exc:
-                parser.exit(1, f"Configuration error: {exc}\n")
-            finally:
-                sys.path.pop(0)
-            print("Environment and configuration OK")
-        elif args.command == "add":
-            add_protocols(Path.cwd(), args.protocols)
-        else:
-            generate_module(Path.cwd(), args.name)
-    except (ValueError, SyntaxError, OSError) as error:
-        parser.error(str(error))
-
-
-if __name__ == "__main__":
-    main()

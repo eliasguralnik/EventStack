@@ -1,6 +1,8 @@
+from ..api import ApiRouter, Dispatcher
+from ..lifecycle import LifecycleManager
+from ..transports.websocket import WebSocketServer
 from .container import Container
-from .api import ApiRouter, Dispatcher, WebSocketServer
-from .lifecycle import LifecycleManager
+
 
 def register_modules(
     root: type,
@@ -20,7 +22,7 @@ def register_modules(
     container.register_instance(LifecycleManager, lifecycle)
     if websocket:
         lifecycle.register(container.resolve(WebSocketServer))
-    
+
     def visit(module: type) -> None:
 
         if module in visited:
@@ -45,6 +47,7 @@ def register_modules(
                 broker.include_router(router)
 
     visit(root)
+    container.validate_overrides()
 
     for provider in providers:
         instance = container.resolve(provider)

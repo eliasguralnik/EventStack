@@ -1,3 +1,10 @@
+## EventStack 0.4.0
+
+- Reorganized the framework into clean internal packages (`core`, `api`, `messaging`, `transports`, `lifecycle`, `cli`, `testing`) while preserving all public imports.
+- Added dependency overrides via `Container.override(...)` and `EventStack(..., overrides={...})` with strict validation for unregistered tokens.
+- Added native testing utilities in `eventstack.testing`: `TestStack` (`EventStack.test(...)`) with `.use()`, `.mock()`, `.get()`, typed `.call()`, in-memory `.emit()` / `.published`, declarative `@describe` / `@should` specs, `expect(...)` assertions (including `expect.raises(...)`), and automatic discovery via `eventstack start test`.
+- Updated `eventstack new` / `init` and `eventstack generate module` to scaffold starter tests using `TestStack`, `@describe`, `@should`, and `expect`.
+
 ## EventStack 0.3.1
 
 - Run the project once with `eventstack start`.

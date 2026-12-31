@@ -1,9 +1,8 @@
-from .controller import Controller
-from .endpoint import Endpoint
-from .router import ApiRouter
+from .decorators import Controller, Endpoint
 from .dispatcher import Dispatcher
 from .dto import ApiRequest, ApiResponse
-from .server import WebSocketServer
+from .router import ApiRouter
+from ..transports.websocket import WebSocketServer
 
 
 __all__ = [

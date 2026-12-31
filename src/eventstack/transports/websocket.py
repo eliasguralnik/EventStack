@@ -1,15 +1,19 @@
+"""WebSocket RPC transport and server."""
 from __future__ import annotations
 
 import logging
+from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING
 
-if TYPE_CHECKING:
-    from websockets.asyncio.server import Server, ServerConnection
-
 from pydantic import ValidationError
-from ..lifecycle import OnStartup, OnShutdown
-from .dispatcher import Dispatcher
-from .dto import ApiRequest, ApiResponse
+
+from ..api.dispatcher import Dispatcher
+from ..api.dto import ApiRequest, ApiResponse
+from ..lifecycle import OnShutdown, OnStartup
+from .base import Port, Server
+
+if TYPE_CHECKING:
+    from websockets.asyncio.server import Server as WSServer, ServerConnection
 
 
 logger = logging.getLogger(__name__)
@@ -18,7 +22,7 @@ logger = logging.getLogger(__name__)
 class WebSocketServer:
     def __init__(self, dispatcher: Dispatcher) -> None:
         self.dispatcher = dispatcher
-        self._server: Server | None = None
+        self._server: WSServer | None = None
 
     @OnStartup()
     async def on_startup(self) -> None:
@@ -29,7 +33,7 @@ class WebSocketServer:
         host: str = "127.0.0.1",
         port: int = 8765,
     ) -> None:
-        
+
         if self._server is not None:
             return
 
@@ -48,7 +52,7 @@ class WebSocketServer:
             host,
             port,
         )
-        
+
     @OnShutdown()
     async def stop(self) -> None:
         if self._server is None:
@@ -65,7 +69,7 @@ class WebSocketServer:
         self,
         connection: ServerConnection,
     ) -> None:
-        
+
         from websockets.exceptions import ConnectionClosed
 
         logger.info(
@@ -107,3 +111,16 @@ class WebSocketServer:
             )
 
         return await self.dispatcher.dispatch(request)
+
+
+class WebSocket(Server):
+    port: Port = 8765
+
+    @asynccontextmanager
+    async def open(self, app, name):
+        server = WebSocketServer(app.container.resolve(Dispatcher))
+        await server.start(self.host, self.port)
+        try:
+            yield server
+        finally:
+            await server.stop()

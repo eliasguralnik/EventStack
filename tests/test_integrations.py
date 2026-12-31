@@ -10,7 +10,7 @@ from eventstack import (
     MQTT, NATS, RabbitMQ, Redis, Subscribe, WebSocket,
 )
 from eventstack.api import Controller, Endpoint
-from eventstack.application import bind
+from eventstack.messaging import bind
 
 
 @Controller("users")

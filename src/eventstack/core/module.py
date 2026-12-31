@@ -22,7 +22,7 @@ def Module(
         cls.__module_subscribers__ = tuple(subscribers or ())
         cls.__module_providers__ = tuple(providers or ())
         cls.__module_controllers__ = tuple(controllers or ())
-        
+
         return cls
 
     return decorator

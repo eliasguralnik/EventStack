@@ -46,6 +46,8 @@ class Publisher:
     def _bind(self, instance):
         for _, method in inspect.getmembers(instance, inspect.ismethod):
             routes = getattr(method, "__publications__", ())
+            if not isinstance(routes, tuple):
+                continue
             for topic, broker in routes:
                 targets = self._targets(broker)
                 for source, _, selector in getattr(method, "__subscriptions__", ()):

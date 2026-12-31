@@ -96,7 +96,18 @@ class RunnerTests(unittest.TestCase):
         tests = self.root / "tests"
         tests.mkdir()
         self.assertEqual(self.start("start", "test").wait(timeout=15), 1)
-        self.expect("No unittest tests")
+        self.expect("No tests found")
+        spec = tests / "test_spec.py"
+        spec.write_text(
+            "from eventstack.testing import describe, should\n"
+            "@describe('Demo')\n"
+            "class DemoSpec:\n"
+            "    @should('pass async')\n"
+            "    async def ok(self): assert 1 + 1 == 2\n"
+        )
+        self.assertEqual(self.start("start", "test").wait(timeout=15), 0)
+        self.expect("should pass async")
+        spec.unlink()
         case = tests / "test_app.py"
         case.write_text("import unittest\nclass App(unittest.TestCase):\n    def test_ok(self): pass")
         self.assertEqual(self.start("start", "test").wait(timeout=15), 0)

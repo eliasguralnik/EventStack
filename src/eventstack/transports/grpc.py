@@ -1,0 +1,42 @@
+"""gRPC RPC transport and server."""
+from contextlib import asynccontextmanager
+
+from pydantic import ValidationError
+
+from ..api.dispatcher import Dispatcher
+from ..api.dto import ApiRequest
+from .base import Port, Server
+
+
+@asynccontextmanager
+async def grpc_server(settings, container):
+    import grpc
+    dispatcher = container.resolve(Dispatcher)
+
+    async def call(data, context):
+        try:
+            message = ApiRequest.model_validate_json(data)
+        except ValidationError:
+            await context.abort(grpc.StatusCode.INVALID_ARGUMENT, "Invalid request")
+        result = await dispatcher.dispatch(message)
+        return result.model_dump_json().encode()
+
+    server = grpc.aio.server()
+    server.add_generic_rpc_handlers((grpc.method_handlers_generic_handler(
+        "eventstack.Dispatcher", {"Call": grpc.unary_unary_rpc_method_handler(call)}
+    ),))
+    try:
+        server.add_insecure_port(f"{settings.host}:{settings.port}")
+        await server.start()
+        yield server
+    finally:
+        await server.stop(1)
+
+
+class GRPC(Server):
+    port: Port = 50051
+
+    @asynccontextmanager
+    async def open(self, app, name):
+        async with grpc_server(self, app.container) as server:
+            yield server

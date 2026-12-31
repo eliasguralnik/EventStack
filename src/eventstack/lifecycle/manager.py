@@ -32,25 +32,31 @@ class LifecycleManager:
                 method,
                 "__on_startup__",
                 False,
-            )
+            ) is True
 
             is_shutdown = getattr(
                 method,
                 "__on_shutdown__",
                 False,
-            )
+            ) is True
 
-            interval = getattr(
+            raw_interval = getattr(
                 method,
                 "__interval__",
                 None,
+            )
+            interval = (
+                raw_interval
+                if isinstance(raw_interval, (int, float))
+                and not isinstance(raw_interval, bool)
+                else None
             )
 
             immediate = getattr(
                 method,
                 "__interval_immediate__",
                 False,
-            )
+            ) is True
 
             if not is_startup and not is_shutdown and interval is None:
                 continue

@@ -79,13 +79,9 @@ def _watch(root, python, interval=0.3):
 
 _TEST_RUNNER = """
 import sys
-import unittest
+from eventstack.testing.runner import run_tests
 
-suite = unittest.defaultTestLoader.discover("tests", pattern="test*.py")
-if not suite.countTestCases():
-    sys.exit("No unittest tests found in tests/.")
-result = unittest.TextTestRunner(verbosity=2).run(suite)
-sys.exit(0 if result.wasSuccessful() else 1)
+sys.exit(run_tests("tests"))
 """
 
 
@@ -116,7 +112,7 @@ def launch(mode: str | None = None):
                     status = child.wait(timeout=8)
                 except subprocess.TimeoutExpired:
                     child.kill()
-                    status = child.wait()
+                    child.wait()
             raise SystemExit(status)
         sys.path.insert(0, str(root))
         args = sys.argv
