@@ -14,9 +14,10 @@ from ..app import EventStack
 from ..config import EventStackConfig
 from ..core import Container
 from ..exceptions import ExceptionRegistry
+from ..health import HealthRegistry
 from ..lifecycle import LifecycleManager
 from ..logger.context import set_request
-from ..messaging.subscriber import invoke_subscription
+from ..messaging.subscriber import invoke_subscription, resolve_dlq_topic
 from ..transports import MQTT
 from .broker import MemoryBrokerClient, PublishedMessage
 
@@ -91,6 +92,14 @@ class TestStack:
     def get(self, token: type[T]) -> T:
         """Resolve a provider or controller from the test container."""
         return self.app.container.resolve(token)
+
+    def health(self) -> dict[str, Any]:
+        """Return the liveness payload (same as GET /health)."""
+        return self.app.container.resolve(HealthRegistry).liveness()
+
+    async def ready(self) -> tuple[bool, dict[str, Any]]:
+        """Run all @HealthCheck methods and return ``(ok, payload)`` (same as GET /ready)."""
+        return await self.app.container.resolve(HealthRegistry).readiness()
 
     @overload
     async def call(
@@ -206,10 +215,10 @@ class TestStack:
         )
 
         matches = [
-            (name, reply, method)
+            (name, route)
             for name in broker_names
-            for route_topic, reply, method in app.subscriptions.get(name, ())
-            if route_topic == topic
+            for route in app.subscriptions.get(name, ())
+            if route.topic == topic
         ]
         if not matches:
             raise ValueError(f"No subscriber registered for topic: {topic}")
@@ -218,18 +227,33 @@ class TestStack:
         exceptions = app.container.resolve(ExceptionRegistry)
         with set_request():
             async with app.container.scope():
-                for name, reply, method in matches:
+                for name, route in matches:
+                    transport = app.transports[name]
+                    eff_retries = (
+                        route.retries if route.retries is not None else transport.retries
+                    )
+                    eff_delay = (
+                        route.retry_delay
+                        if route.retry_delay is not None
+                        else transport.retry_delay
+                    )
+                    eff_dlq = resolve_dlq_topic(topic, route.dlq, transport.dlq)
+                    client = app.publisher._clients[name]
                     ok, value = await invoke_subscription(
-                        method,
+                        route.method,
                         data,
                         topic=topic,
                         exceptions=exceptions,
+                        retries=eff_retries,
+                        retry_delay=eff_delay,
+                        dlq=eff_dlq,
+                        publish_dlq=client.publish,
                     )
                     results.append(value)
-                    if reply:
-                        await app.publisher._clients[name].publish(
+                    if route.reply:
+                        await client.publish(
                             {"data": value} if ok else value,
-                            reply,
+                            route.reply,
                         )
         return results
 

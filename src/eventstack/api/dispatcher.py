@@ -1,10 +1,11 @@
+import asyncio
 import time
 from collections.abc import Mapping
 from typing import Any
 
 from ..core.container import Container
 from ..dto import validate_endpoint_input
-from ..exceptions import EventStackException, ExceptionRegistry
+from ..exceptions import EventStackException, ExceptionRegistry, RequestTimeoutException
 from ..guards import GuardRegistry, Headers, RequestContext, set_request_context
 from ..logger import Logger
 from ..logger.context import set_request
@@ -66,6 +67,8 @@ class Dispatcher:
         transport: str | None = None,
         transport_type: type | None = None,
         headers: Mapping[str, Any] | None = None,
+        timeout: float | None = None,
+        state: Mapping[str, Any] | None = None,
     ) -> ApiResponse:
         handler = self.router.resolve(
             request.action,
@@ -100,6 +103,7 @@ class Dispatcher:
             headers=Headers(merged_headers),
             data=request.data,
             roles=route_roles,
+            state=dict(state) if state else {},
         )
 
         async def _run_endpoint() -> Any:
@@ -116,25 +120,30 @@ class Dispatcher:
             )
             return await handler(**validated_kwargs)
 
+        async def _execute() -> Any:
+            if self.container is not None:
+                async with self.container.scope():
+                    return await self.middleware.execute(
+                        route_middleware,
+                        ctx,
+                        _run_endpoint,
+                        container=self.container,
+                    )
+            return await self.middleware.execute(
+                route_middleware,
+                ctx,
+                _run_endpoint,
+                container=None,
+            )
+
         with set_request(req_id), set_request_context(ctx):
             _router_logger.debug(f"→ {request.action}")
             start = time.perf_counter()
             try:
-                if self.container is not None:
-                    async with self.container.scope():
-                        result = await self.middleware.execute(
-                            route_middleware,
-                            ctx,
-                            _run_endpoint,
-                            container=self.container,
-                        )
+                if timeout is not None:
+                    result = await asyncio.wait_for(_execute(), timeout=timeout)
                 else:
-                    result = await self.middleware.execute(
-                        route_middleware,
-                        ctx,
-                        _run_endpoint,
-                        container=None,
-                    )
+                    result = await _execute()
 
                 duration_ms = round((time.perf_counter() - start) * 1000, 1)
                 _router_logger.debug(
@@ -145,6 +154,14 @@ class Dispatcher:
                     id=request.id,
                     success=True,
                     data=result,
+                )
+
+            except TimeoutError:
+                duration_ms = round((time.perf_counter() - start) * 1000, 1)
+                return self._handle_known_exception(
+                    request,
+                    RequestTimeoutException(f"Request timed out after {timeout}s"),
+                    duration_ms,
                 )
 
             except EventStackException as exc:

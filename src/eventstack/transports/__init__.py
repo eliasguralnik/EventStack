@@ -1,13 +1,14 @@
 from .base import Broker, Host, Name, Port, Server
 from .brokers import Kafka, MQTT, NATS, RabbitMQ, Redis, URLBroker
 from .grpc import GRPC
-from .http import Events, HTTP
-from .websocket import WebSocket, WebSocketServer
+from .http import CORS, Events, HTTP
+from .websocket import WebSocket, WebSocketHub, WebSocketServer
 
 Transport = MQTT | Kafka | RabbitMQ | NATS | Redis | HTTP | WebSocket | GRPC
 
 __all__ = [
     "Broker",
+    "CORS",
     "Events",
     "GRPC",
     "HTTP",
@@ -23,5 +24,6 @@ __all__ = [
     "Transport",
     "URLBroker",
     "WebSocket",
+    "WebSocketHub",
     "WebSocketServer",
 ]

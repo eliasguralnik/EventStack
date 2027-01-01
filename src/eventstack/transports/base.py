@@ -15,9 +15,14 @@ Host = Annotated[str, Field(pattern=r"^[^\s/@?#:]+$")]
 
 class Server(EnvironmentSettings):
     host: Host = "127.0.0.1"
+    timeout: float | None = Field(default=30.0, gt=0)
 
 
 class Broker(EnvironmentSettings):
+    retries: int = Field(default=0, ge=0)
+    retry_delay: float = Field(default=0.5, ge=0)
+    dlq: str | None = None
+
     def subscriber(self, client, topic):
         return client.subscriber(topic)
 
@@ -25,8 +30,8 @@ class Broker(EnvironmentSettings):
     async def open(self, app, name):
         client = self.client()
         exceptions = app.container.resolve(ExceptionRegistry)
-        for topic, reply, method in app.subscriptions[name]:
-            bind(self, client, topic, reply, method, exceptions=exceptions)
+        for route in app.subscriptions[name]:
+            bind(self, client, route, exceptions=exceptions)
         try:
             await client.start()
             app.publisher._clients[name] = client

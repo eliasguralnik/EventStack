@@ -273,8 +273,9 @@ class TestStackTests(unittest.IsolatedAsyncioTestCase):
             pass
 
         stack = TestStack(DevicesModule)
-        with self.assertRaises(ValidationError):
-            await stack.emit("devices/temp", value="not-a-float")
+        res = await stack.emit("devices/temp", value="not-a-float")
+        self.assertEqual(res[0]["status"], 400)
+        self.assertEqual(res[0]["code"], "BAD_REQUEST")
 
         with self.assertRaisesRegex(ValueError, "No subscriber registered for topic: unknown/topic"):
             await stack.emit("unknown/topic", {"a": 1})

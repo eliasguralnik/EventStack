@@ -21,15 +21,16 @@ from .lifecycle import LifecycleManager
 from .logger import Logger
 from .logger.formatters import should_use_colors, supports_unicode
 from .messaging import Publisher
+from .messaging.subscriber import SubscriptionRoute
 from .middleware import MiddlewareRegistry
-from .transports import Broker, Events, RabbitMQ, Server, WebSocket
+from .transports import Broker, Events, RabbitMQ, Server, WebSocket, WebSocketHub
 
 
 def _package_version() -> str:
     try:
         return importlib.metadata.version("eventstack")
     except importlib.metadata.PackageNotFoundError:
-        return "0.6.0"
+        return "0.7.0"
 
 
 def _banner_allowed(config_logging: Any) -> bool:
@@ -88,6 +89,7 @@ class EventStack:
         self.container.register_instance(MiddlewareRegistry, MiddlewareRegistry(config.middleware))
         self.container.register_contextual(RequestContext, lambda _: get_request_context())
         self.container.register_instance(Events, Events())
+        self.container.register_instance(WebSocketHub, WebSocketHub())
         self.transports = dict(config.transports)
         self.subscriptions = {
             name: [] for name, t in self.transports.items() if isinstance(t, Broker)
@@ -112,12 +114,22 @@ class EventStack:
 
     def _bind(self, controller):
         for _, method in inspect.getmembers(controller, inspect.ismethod):
-            for topic, reply, broker in getattr(method, "__subscriptions__", ()):
+            for entry in getattr(method, "__subscriptions__", ()):
+                topic, reply, broker, retries, retry_delay, dlq = entry
                 for name in self.publisher._targets(broker, subscription=True):
                     routes = self.subscriptions[name]
-                    if any(route[0] == topic for route in routes):
+                    if any(route.topic == topic for route in routes):
                         raise ValueError(f"Duplicate topic {topic} on {name}")
-                    routes.append((topic, reply, method))
+                    routes.append(
+                        SubscriptionRoute(
+                            topic=topic,
+                            reply=reply,
+                            method=method,
+                            retries=retries,
+                            retry_delay=retry_delay,
+                            dlq=dlq,
+                        )
+                    )
 
     def _bind_scoped(self, controller_cls):
         for method_name, func in inspect.getmembers(controller_cls, inspect.isfunction):
@@ -137,15 +149,26 @@ class EventStack:
                         return await getattr(instance, name)(**kwargs)
 
                 handler.__signature__ = clean_sig
+                handler.__func__ = raw_func  # type: ignore[attr-defined]
                 return handler
 
             bound = _make_handler(method_name, func, sig.replace(parameters=params))
-            for topic, reply, broker in subscriptions:
+            for entry in subscriptions:
+                topic, reply, broker, retries, retry_delay, dlq = entry
                 for target_name in self.publisher._targets(broker, subscription=True):
                     routes = self.subscriptions[target_name]
-                    if any(route[0] == topic for route in routes):
+                    if any(route.topic == topic for route in routes):
                         raise ValueError(f"Duplicate topic {topic} on {target_name}")
-                    routes.append((topic, reply, bound))
+                    routes.append(
+                        SubscriptionRoute(
+                            topic=topic,
+                            reply=reply,
+                            method=bound,
+                            retries=retries,
+                            retry_delay=retry_delay,
+                            dlq=dlq,
+                        )
+                    )
 
     @asynccontextmanager
     async def lifespan(self):

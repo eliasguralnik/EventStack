@@ -25,6 +25,7 @@ async def grpc_server(settings, container, name=None):
             transport=name,
             transport_type=type(settings),
             headers=grpc_headers,
+            timeout=settings.timeout,
         )
         return result.model_dump_json().encode()
 

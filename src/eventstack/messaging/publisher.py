@@ -55,7 +55,8 @@ class Publisher:
                 continue
             for topic, broker in routes:
                 targets = self._targets(broker)
-                for source, _, selector in getattr(method, "__subscriptions__", ()):
+                for entry in getattr(method, "__subscriptions__", ()):
+                    source, _, selector = entry[:3]
                     if source != topic:
                         continue
                     sources = self._targets(selector, subscription=True)

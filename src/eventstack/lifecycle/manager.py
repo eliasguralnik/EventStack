@@ -22,6 +22,11 @@ class LifecycleManager:
         self._interval_tasks: list[asyncio.Task[None]] = []
 
         self._started = False
+        self._shutting_down = False
+
+    @property
+    def is_ready(self) -> bool:
+        return self._started and not self._shutting_down
 
     def register(self, instance: object) -> None:
         for _, method in inspect.getmembers(
@@ -126,9 +131,11 @@ class LifecycleManager:
 
             self._interval_tasks.append(task)
 
+        self._shutting_down = False
         self._started = True
 
     async def shutdown(self) -> None:
+        self._shutting_down = True
         for task in self._interval_tasks:
             logger.debug(f"Stopping {task.get_name()}")
 
@@ -152,3 +159,4 @@ class LifecycleManager:
                 logger.exception(f"Failed to stop {hook.__qualname__}")
 
         self._started = False
+        self._shutting_down = False

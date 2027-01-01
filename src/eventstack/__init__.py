@@ -17,10 +17,12 @@ from .exceptions import (
     UnprocessableEntityException,
 )
 from .guards import Guard, Headers, Public, RequestContext, Roles, RolesGuard, UseGuards
+from .health import HealthCheck, HealthRegistry
 from .logger import Log, Logger, Logging
 from .messaging import Inject, Publish, Publisher, Subscribe
 from .middleware import Middleware, UseMiddleware
 from .transports import (
+    CORS,
     Events,
     GRPC,
     HTTP,
@@ -31,10 +33,12 @@ from .transports import (
     Redis,
     Transport,
     WebSocket,
+    WebSocketHub,
 )
 
 __all__ = [
     "BadRequestException",
+    "CORS",
     "ConflictException",
     "Container",
     "Dto",
@@ -47,6 +51,8 @@ __all__ = [
     "Guard",
     "HTTP",
     "Headers",
+    "HealthCheck",
+    "HealthRegistry",
     "HttpException",
     "Inject",
     "InternalServerErrorException",
@@ -78,6 +84,7 @@ __all__ = [
     "UseGuards",
     "UseMiddleware",
     "WebSocket",
+    "WebSocketHub",
     "env",
     "provide",
     "register_modules",

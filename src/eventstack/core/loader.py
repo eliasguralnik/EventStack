@@ -1,5 +1,6 @@
 from ..api.dispatcher import Dispatcher
 from ..api.router import ApiRouter
+from ..health import HealthRegistry
 from ..lifecycle import LifecycleManager
 from ..logger import Logger
 from .container import Container
@@ -38,6 +39,8 @@ def register_modules(
     container.register_provider(Dispatcher)
     lifecycle = LifecycleManager()
     container.register_instance(LifecycleManager, lifecycle)
+    health = HealthRegistry(lifecycle)
+    container.register_instance(HealthRegistry, health)
 
     module_logger = Logger("ModuleLoader")
 
@@ -135,6 +138,7 @@ def register_modules(
         if on_instance is not None:
             on_instance(instance)
         lifecycle.register(instance)
+        health.register(instance)
 
     for controller in controllers:
         if container.effective_scope(controller) is Scope.REQUEST:
@@ -150,5 +154,6 @@ def register_modules(
         if on_instance is not None:
             on_instance(instance)
         api_router.register_controller(instance)
+        health.register(instance)
         if on_controller is not None:
             on_controller(instance)
