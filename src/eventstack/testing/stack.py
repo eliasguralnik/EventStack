@@ -13,8 +13,10 @@ from ..api import ApiRequest, ApiResponse, ApiRouter, Dispatcher
 from ..app import EventStack
 from ..config import EventStackConfig
 from ..core import Container
+from ..exceptions import ExceptionRegistry
 from ..lifecycle import LifecycleManager
 from ..logger.context import set_request
+from ..messaging.subscriber import invoke_subscription
 from ..transports import MQTT
 from .broker import MemoryBrokerClient, PublishedMessage
 
@@ -109,10 +111,30 @@ class TestStack:
 
     async def call(self, target: Any, *args: Any, **kwargs: Any) -> ApiResponse:
         """Invoke an @Endpoint through the real Dispatcher by method reference or action string."""
+        req_headers: dict[str, str] | None = None
+        if "headers" in kwargs and isinstance(kwargs["headers"], dict):
+            router = self.app.container.resolve(ApiRouter)
+            handler = (
+                router.resolve(target)
+                if isinstance(target, str)
+                else target
+            )
+            raw = getattr(handler, "__func__", handler) if handler is not None else None
+            has_headers_param = (
+                raw is not None and "headers" in inspect.signature(raw).parameters
+            )
+            if not has_headers_param:
+                req_headers = kwargs.pop("headers")
+
         action, payload = self._resolve_call(target, args, kwargs)
         dispatcher = self.app.container.resolve(Dispatcher)
-        request = ApiRequest(id=uuid4().hex[:8], action=action, data=payload)
-        return await dispatcher.dispatch(request)
+        request = ApiRequest(
+            id=uuid4().hex[:8],
+            action=action,
+            data=payload,
+            headers=req_headers or {},
+        )
+        return await dispatcher.dispatch(request, transport="test")
 
     def _resolve_call(
         self,
@@ -193,14 +215,22 @@ class TestStack:
             raise ValueError(f"No subscriber registered for topic: {topic}")
 
         results: list[Any] = []
+        exceptions = app.container.resolve(ExceptionRegistry)
         with set_request():
             async with app.container.scope():
                 for name, reply, method in matches:
-                    handler = validate_call(method, config=ConfigDict(strict=True))
-                    result = await handler(**data)
-                    results.append(result)
+                    ok, value = await invoke_subscription(
+                        method,
+                        data,
+                        topic=topic,
+                        exceptions=exceptions,
+                    )
+                    results.append(value)
                     if reply:
-                        await app.publisher._clients[name].publish({"data": result}, reply)
+                        await app.publisher._clients[name].publish(
+                            {"data": value} if ok else value,
+                            reply,
+                        )
         return results
 
     async def __aenter__(self) -> Self:

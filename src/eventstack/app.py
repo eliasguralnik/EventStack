@@ -15,10 +15,13 @@ from typing import Any
 from .config import EventStackConfig
 from .core import Container, register_modules
 from .environment import stage as runtime_stage
+from .exceptions import ExceptionRegistry
+from .guards import GuardRegistry, RequestContext, get_request_context
 from .lifecycle import LifecycleManager
 from .logger import Logger
 from .logger.formatters import should_use_colors, supports_unicode
 from .messaging import Publisher
+from .middleware import MiddlewareRegistry
 from .transports import Broker, Events, RabbitMQ, Server, WebSocket
 
 
@@ -26,7 +29,7 @@ def _package_version() -> str:
     try:
         return importlib.metadata.version("eventstack")
     except importlib.metadata.PackageNotFoundError:
-        return "0.5.1"
+        return "0.6.0"
 
 
 def _banner_allowed(config_logging: Any) -> bool:
@@ -80,6 +83,10 @@ class EventStack:
         self.container = Container()
         for token, replacement in (overrides or {}).items():
             self.container.override(token, replacement)
+        self.container.register_instance(ExceptionRegistry, ExceptionRegistry(config.exceptions))
+        self.container.register_instance(GuardRegistry, GuardRegistry(config.guards))
+        self.container.register_instance(MiddlewareRegistry, MiddlewareRegistry(config.middleware))
+        self.container.register_contextual(RequestContext, lambda _: get_request_context())
         self.container.register_instance(Events, Events())
         self.transports = dict(config.transports)
         self.subscriptions = {

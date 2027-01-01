@@ -72,6 +72,10 @@ class Container:
             if first_error is not None:
                 raise first_error
 
+    def has(self, token: Any) -> bool:
+        """Return True if ``token`` is registered in this container."""
+        return self._is_registered(token)
+
     def _is_registered(self, token: Any) -> bool:
         return (
             token in self._instances

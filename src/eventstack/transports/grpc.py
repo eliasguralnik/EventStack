@@ -18,7 +18,14 @@ async def grpc_server(settings, container, name=None):
             message = ApiRequest.model_validate_json(data)
         except ValidationError:
             await context.abort(grpc.StatusCode.INVALID_ARGUMENT, "Invalid request")
-        result = await dispatcher.dispatch(message, transport=name, transport_type=type(settings))
+        metadata = context.invocation_metadata()
+        grpc_headers = {str(k): str(v) for k, v in metadata} if metadata else None
+        result = await dispatcher.dispatch(
+            message,
+            transport=name,
+            transport_type=type(settings),
+            headers=grpc_headers,
+        )
         return result.model_dump_json().encode()
 
     server = grpc.aio.server()

@@ -61,8 +61,15 @@ async def http_server(settings, container, name=None):
             message = ApiRequest.model_validate_json(await request.read())
         except ValidationError:
             raise web.HTTPBadRequest(text="Invalid request") from None
-        result = await dispatcher.dispatch(message, transport=name, transport_type=type(settings))
-        status = 200 if result.success else 404 if result.error == "Endpoint not found" else 500
+        result = await dispatcher.dispatch(
+            message,
+            transport=name,
+            transport_type=type(settings),
+            headers=dict(request.headers),
+        )
+        status = 200 if result.success else (
+            result.status or (404 if result.error == "Endpoint not found" else 500)
+        )
         return web.Response(text=result.model_dump_json(), status=status, content_type="application/json")
 
     app = web.Application()

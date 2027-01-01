@@ -80,6 +80,10 @@ class WebSocketServer:
         logger.info("Client connected", address=connection.remote_address)
 
         try:
+            ws_headers = None
+            req = getattr(connection, "request", None)
+            if req is not None and getattr(req, "headers", None) is not None:
+                ws_headers = dict(req.headers)
             async for message in connection:
                 if not isinstance(message, str):
                     await connection.close(
@@ -88,7 +92,7 @@ class WebSocketServer:
                     )
                     return
 
-                response = await self._handle_message(message)
+                response = await self._handle_message(message, headers=ws_headers)
 
                 await connection.send(response.model_dump_json())
 
@@ -98,7 +102,12 @@ class WebSocketServer:
         finally:
             logger.info("Client disconnected", address=connection.remote_address)
 
-    async def _handle_message(self, message: str) -> ApiResponse:
+    async def _handle_message(
+        self,
+        message: str,
+        *,
+        headers: dict[str, str] | None = None,
+    ) -> ApiResponse:
         try:
             request = ApiRequest.model_validate_json(message)
 
@@ -113,6 +122,7 @@ class WebSocketServer:
             request,
             transport=self._transport_name,
             transport_type=self._transport_type,
+            headers=headers,
         )
 
 

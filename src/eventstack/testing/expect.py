@@ -26,7 +26,13 @@ class ResponseExpectation:
             )
         return self
 
-    def error(self, message: Any = _UNSET) -> ResponseExpectation:
+    def error(
+        self,
+        message: Any = _UNSET,
+        *,
+        status: int | None = None,
+        code: str | None = None,
+    ) -> ResponseExpectation:
         if self._response.success:
             raise AssertionError(
                 f"Expected response to fail, but succeeded with data: {self._response.data!r}"
@@ -34,6 +40,14 @@ class ResponseExpectation:
         if message is not _UNSET and self._response.error != message:
             raise AssertionError(
                 f"Expected response error {message!r}, got {self._response.error!r}"
+            )
+        if status is not None and self._response.status != status:
+            raise AssertionError(
+                f"Expected response status {status!r}, got {self._response.status!r}"
+            )
+        if code is not None and self._response.code != code:
+            raise AssertionError(
+                f"Expected response code {code!r}, got {self._response.code!r}"
             )
         return self
 

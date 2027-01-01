@@ -1,9 +1,25 @@
 from .app import EventStack
 from .config import EventStackConfig
 from .core import Container, Module, Provider, Scope, provide, register_modules
+from .dto import Dto
 from .environment import env, stage
+from .exceptions import (
+    BadRequestException,
+    ConflictException,
+    EventStackException,
+    ForbiddenException,
+    HttpException,
+    InternalServerErrorException,
+    NotFoundException,
+    ServiceUnavailableException,
+    TooManyRequestsException,
+    UnauthorizedException,
+    UnprocessableEntityException,
+)
+from .guards import Guard, Headers, Public, RequestContext, Roles, RolesGuard, UseGuards
 from .logger import Log, Logger, Logging
 from .messaging import Inject, Publish, Publisher, Subscribe
+from .middleware import Middleware, UseMiddleware
 from .transports import (
     Events,
     GRPC,
@@ -18,28 +34,49 @@ from .transports import (
 )
 
 __all__ = [
+    "BadRequestException",
+    "ConflictException",
     "Container",
+    "Dto",
     "EventStack",
     "EventStackConfig",
+    "EventStackException",
     "Events",
+    "ForbiddenException",
     "GRPC",
+    "Guard",
     "HTTP",
+    "Headers",
+    "HttpException",
     "Inject",
+    "InternalServerErrorException",
     "Kafka",
     "Log",
     "Logger",
     "Logging",
     "MQTT",
+    "Middleware",
     "Module",
     "NATS",
+    "NotFoundException",
     "Provider",
+    "Public",
     "Publish",
     "Publisher",
     "RabbitMQ",
     "Redis",
+    "RequestContext",
+    "Roles",
+    "RolesGuard",
     "Scope",
+    "ServiceUnavailableException",
     "Subscribe",
+    "TooManyRequestsException",
     "Transport",
+    "UnauthorizedException",
+    "UnprocessableEntityException",
+    "UseGuards",
+    "UseMiddleware",
     "WebSocket",
     "env",
     "provide",

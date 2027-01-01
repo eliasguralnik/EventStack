@@ -5,6 +5,7 @@ from typing import Annotated
 from pydantic import Field
 
 from ..environment import EnvironmentSettings
+from ..exceptions import ExceptionRegistry
 from ..messaging.subscriber import bind
 
 Port = Annotated[int, Field(ge=1, le=65535)]
@@ -23,8 +24,9 @@ class Broker(EnvironmentSettings):
     @asynccontextmanager
     async def open(self, app, name):
         client = self.client()
+        exceptions = app.container.resolve(ExceptionRegistry)
         for topic, reply, method in app.subscriptions[name]:
-            bind(self, client, topic, reply, method)
+            bind(self, client, topic, reply, method, exceptions=exceptions)
         try:
             await client.start()
             app.publisher._clients[name] = client
