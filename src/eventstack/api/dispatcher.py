@@ -1,4 +1,5 @@
 import asyncio
+import math
 import time
 from collections.abc import Mapping
 from typing import Any
@@ -9,7 +10,14 @@ from ..exceptions import EventStackException, ExceptionRegistry, RequestTimeoutE
 from ..guards import GuardRegistry, Headers, RequestContext, set_request_context
 from ..logger import Logger
 from ..logger.context import set_request
+from ..metrics import Metrics
 from ..middleware import MiddlewareRegistry
+from ..throttle import (
+    MemoryThrottleStore,
+    ThrottleRegistry,
+    ThrottleStore,
+    enforce_throttle,
+)
 from .dto import ApiRequest, ApiResponse
 from .router import ApiRouter
 
@@ -24,12 +32,17 @@ class Dispatcher:
         exceptions: ExceptionRegistry | None = None,
         guards: GuardRegistry | None = None,
         middleware: MiddlewareRegistry | None = None,
+        throttle: ThrottleRegistry | None = None,
+        metrics: Metrics | None = None,
     ) -> None:
         self.router = router
         self.container = container
         self.exceptions = exceptions
         self.guards = guards if guards is not None else GuardRegistry()
         self.middleware = middleware if middleware is not None else MiddlewareRegistry()
+        self.throttle = throttle if throttle is not None else ThrottleRegistry()
+        self.metrics = metrics
+        self._default_throttle_store = MemoryThrottleStore()
 
     def _handle_known_exception(
         self,
@@ -71,6 +84,7 @@ class Dispatcher:
         state: Mapping[str, Any] | None = None,
         user: Any = None,
         roles_only: bool = False,
+        response_headers: dict[str, str] | None = None,
     ) -> ApiResponse:
         handler = self.router.resolve(
             request.action,
@@ -87,10 +101,14 @@ class Dispatcher:
                 code="NOT_FOUND",
             )
 
-        req_id = request.id.strip() if isinstance(request.id, str) and request.id.strip() else None
         merged_headers: dict[str, Any] = dict(request.headers)
         if headers:
             merged_headers.update(headers)
+        hdrs = Headers(merged_headers)
+        req_id = (
+            hdrs.get("x-request-id")
+            or (request.id.strip() if isinstance(request.id, str) and request.id.strip() else None)
+        )
         transport_label = (
             transport
             or (transport_type.__name__.lower() if transport_type is not None else "internal")
@@ -98,11 +116,17 @@ class Dispatcher:
         is_public, route_guards = self.router.guards_for(request.action)
         route_roles = self.router.roles_for(request.action)
         route_middleware = self.router.middleware_for(request.action)
+        route_throttle = self.router.throttle_for(request.action)
+        effective_throttle = (
+            None
+            if route_throttle is False
+            else (route_throttle if route_throttle is not None else self.throttle.default_rule)
+        )
         ctx = RequestContext(
             action=request.action,
             request_id=req_id or request.id,
             transport=transport_label,
-            headers=Headers(merged_headers),
+            headers=hdrs,
             data=request.data,
             user=user,
             roles=route_roles,
@@ -117,6 +141,13 @@ class Dispatcher:
                 is_public=is_public,
                 roles_only=roles_only,
             )
+            if effective_throttle is not None:
+                store = (
+                    self.container.resolve(ThrottleStore)
+                    if self.container is not None and self.container.has(ThrottleStore)
+                    else self._default_throttle_store
+                )
+                await enforce_throttle(effective_throttle, ctx, store)
             validated_kwargs = validate_endpoint_input(
                 handler,
                 request.data,
@@ -143,6 +174,9 @@ class Dispatcher:
         with set_request(req_id), set_request_context(ctx):
             _router_logger.debug(f"→ {request.action}")
             start = time.perf_counter()
+            if self.metrics is not None:
+                self.metrics.add_gauge("eventstack_rpc_in_flight", 1)
+            response_status = 500
             try:
                 if timeout is not None:
                     result = await asyncio.wait_for(_execute(), timeout=timeout)
@@ -154,6 +188,7 @@ class Dispatcher:
                     f"← {request.action} ({duration_ms:.0f}ms)",
                     duration_ms=duration_ms,
                 )
+                response_status = 200
                 return ApiResponse(
                     id=request.id,
                     success=True,
@@ -162,6 +197,7 @@ class Dispatcher:
 
             except TimeoutError:
                 duration_ms = round((time.perf_counter() - start) * 1000, 1)
+                response_status = 408
                 return self._handle_known_exception(
                     request,
                     RequestTimeoutException(f"Request timed out after {timeout}s"),
@@ -170,6 +206,7 @@ class Dispatcher:
 
             except EventStackException as exc:
                 duration_ms = round((time.perf_counter() - start) * 1000, 1)
+                response_status = exc.status
                 return self._handle_known_exception(request, exc, duration_ms)
 
             except Exception as exc:
@@ -184,12 +221,14 @@ class Dispatcher:
                             duration_ms=duration_ms,
                         )
                 if mapped is not None:
+                    response_status = mapped.status
                     return self._handle_known_exception(request, mapped, duration_ms)
 
                 _router_logger.exception(
                     f"✗ {request.action} failed",
                     duration_ms=duration_ms,
                 )
+                response_status = 500
                 return ApiResponse(
                     id=request.id,
                     success=False,
@@ -197,3 +236,30 @@ class Dispatcher:
                     status=500,
                     code="INTERNAL_SERVER_ERROR",
                 )
+            finally:
+                if response_headers is not None:
+                    if ctx.request_id:
+                        response_headers["X-Request-Id"] = ctx.request_id
+                    if "throttle_limit" in ctx.state:
+                        response_headers["X-RateLimit-Limit"] = str(ctx.state["throttle_limit"])
+                    if "throttle_remaining" in ctx.state:
+                        response_headers["X-RateLimit-Remaining"] = str(
+                            ctx.state["throttle_remaining"]
+                        )
+                    if "throttle_retry_after" in ctx.state:
+                        response_headers["Retry-After"] = str(
+                            max(1, math.ceil(float(ctx.state["throttle_retry_after"])))
+                        )
+                if self.metrics is not None:
+                    elapsed_s = time.perf_counter() - start
+                    self.metrics.add_gauge("eventstack_rpc_in_flight", -1)
+                    self.metrics.inc(
+                        "eventstack_rpc_requests_total",
+                        action=request.action,
+                        status=response_status,
+                    )
+                    self.metrics.observe(
+                        "eventstack_rpc_duration_seconds",
+                        elapsed_s,
+                        action=request.action,
+                    )

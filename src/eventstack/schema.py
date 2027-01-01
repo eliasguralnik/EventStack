@@ -11,6 +11,7 @@ from .dto import _compile_handler_spec
 from .guards import GuardRegistry
 from .messaging.subscriber import resolve_dlq_topic
 from .middleware import MiddlewareRegistry
+from .throttle import ThrottleRegistry
 from .transports.base import Server
 
 if TYPE_CHECKING:
@@ -97,6 +98,11 @@ def build_schema(app: EventStack) -> dict[str, Any]:
     router = app.container.resolve(ApiRouter)
     guard_registry = app.container.resolve(GuardRegistry)
     middleware_registry = app.container.resolve(MiddlewareRegistry)
+    throttle_registry = (
+        app.container.resolve(ThrottleRegistry)
+        if app.container.has(ThrottleRegistry)
+        else ThrottleRegistry()
+    )
 
     actions: dict[str, dict[str, Any]] = {}
     for action in sorted(router._routes):
@@ -132,6 +138,16 @@ def build_schema(app: EventStack) -> dict[str, Any]:
             [transport_label] if transport_label else ["RPC"]
         )
 
+        route_throttle = router.throttle_for(action)
+        effective_throttle = (
+            None
+            if route_throttle is False
+            else (
+                route_throttle
+                if route_throttle is not None
+                else throttle_registry.default_rule
+            )
+        )
         actions[action] = {
             "description": inspect.getdoc(raw_func),
             "public": is_public,
@@ -140,6 +156,11 @@ def build_schema(app: EventStack) -> dict[str, Any]:
             "middleware": [_display_name(m) for m in effective_mw],
             "transport": transport_label,
             "protocols": protocols,
+            "throttle": (
+                {"limit": effective_throttle.limit, "window": effective_throttle.window}
+                if effective_throttle is not None
+                else None
+            ),
             "input": _input_schema(handler),
             "output": _output_schema(handler),
         }

@@ -22,7 +22,9 @@ from .logger import Logger
 from .logger.formatters import should_use_colors, supports_unicode
 from .messaging import Publisher
 from .messaging.subscriber import SubscriptionRoute
+from .metrics import Metrics
 from .middleware import MiddlewareRegistry
+from .throttle import ThrottleRegistry
 from .transports import Broker, Events, RabbitMQ, Server, WebSocket, WebSocketHub
 
 
@@ -87,9 +89,19 @@ class EventStack:
         self.container.register_instance(ExceptionRegistry, ExceptionRegistry(config.exceptions))
         self.container.register_instance(GuardRegistry, GuardRegistry(config.guards))
         self.container.register_instance(MiddlewareRegistry, MiddlewareRegistry(config.middleware))
+        self.container.register_instance(
+            ThrottleRegistry,
+            ThrottleRegistry(config.throttle.to_rule() if config.throttle is not None else None),
+        )
         self.container.register_contextual(RequestContext, lambda _: get_request_context())
-        self.container.register_instance(Events, Events())
-        self.container.register_instance(WebSocketHub, WebSocketHub())
+        events = Events()
+        ws_hub = WebSocketHub()
+        metrics = Metrics()
+        metrics.register_gauge("eventstack_sse_connections", lambda: len(events.listeners))
+        metrics.register_gauge("eventstack_ws_connections", lambda: len(ws_hub.connections))
+        self.container.register_instance(Metrics, metrics)
+        self.container.register_instance(Events, events)
+        self.container.register_instance(WebSocketHub, ws_hub)
         self.transports = dict(config.transports)
         self.subscriptions = {
             name: [] for name, t in self.transports.items() if isinstance(t, Broker)

@@ -1,3 +1,48 @@
+## EventStack 0.9.0
+
+- Added rate limiting via `@Throttle(limit, window=60.0, *, key=..., message=...)`, `@Throttle(False)` opt-out, global `EventStackConfig(throttle=ThrottleConfig(...))`, DI-swappable `ThrottleStore` / `MemoryThrottleStore`, and standard `X-RateLimit-Limit`, `X-RateLimit-Remaining`, and `Retry-After` response headers.
+- Added zero-dependency scheduled jobs via `@Cron(expression, *, tz=..., name=...)` supporting 5-field cron syntax, presets (`@hourly`, `@daily`, `@weekly`, `@monthly`, `@yearly`), and IANA timezones, exported alongside `Interval`, `OnStartup`, and `OnShutdown` at top-level.
+- Added zero-dependency Prometheus metrics via `Metrics` (injectable custom counters/gauges/histograms, automatic RPC/subscription/SSE/WebSocket instrumentation), opt-in `HTTP(metrics=True)` exposing `GET /metrics`, and `TestStack.metrics()`.
+- Added PEP 561 `py.typed` marker and complete PyPI package metadata (`license`, `authors`, `keywords`, `classifiers`, `urls`).
+- Exported `Controller` and `Endpoint` directly from top-level `eventstack`.
+- Added configurable `Server.shutdown_timeout` (default `10.0s`) for HTTP and gRPC graceful shutdown.
+- Added end-to-end `X-Request-Id` correlation propagation and default HTTP security headers (`X-Content-Type-Options: nosniff`, `Cache-Control: no-store` on `/metrics`, `/schema`, and `/docs`).
+
+## EventStack 0.8.3
+
+- Redesigned EventStack Studio Auth & Roles panel as a centered modal dialog and fixed dark-mode number input controls.
+
+## EventStack 0.8.2
+
+- Upgraded EventStack Studio with a Postman-inspired design system, protocol badges across HTTP/WS/gRPC/MQTT/Kafka/RabbitMQ/Redis/NATS/SSE, live broker emit and SSE inspection, 1-click Role Token + Cookie Auth (`GET/POST /studio/auth`), and per-endpoint guard/auth visibility.
+- Updated `eventstack new` / `init` templates to resolve the installed EventStack version dynamically.
+
+## EventStack 0.8.1
+
+- Restored backwards-compatible positional signature on messaging `bind()` alongside `SubscriptionRoute`.
+
+## EventStack 0.8.0
+
+- Added `eventstack routes` (`--json`), `eventstack schema`, and 7 CLI code generators (`g module`, `guard`, `middleware`, `dto`, `controller`, `service`, `subscriber`).
+- Added automatic introspection schema (`GET /schema` in `DEV` stage) covering RPC endpoints, DTOs, guards, roles, subscriptions, and SSE.
+- Added EventStack Studio (`eventstack studio`, `Studio(host=..., port=...)`) as a zero-dependency bundled Svelte 5 interactive API & messaging workbench.
+
+## EventStack 0.7.0
+
+- Added `CORS(...)` configuration for HTTP (`OPTIONS` preflight, error & SSE headers) and `WebSocket(origins=...)`.
+- Added `@HealthCheck`, `HealthRegistry`, `GET /health` & `GET /ready` (`200`/`503`), and `TestStack.health()` / `.ready()`.
+- Added body/message size limits (`HTTP(max_body_size=...)` -> `413`, `WebSocket(max_message_size=...)`) and `Server.timeout` -> `408` across HTTP, WebSocket, and gRPC.
+- Added SSE channels (`Events.emit(..., channel=..., event=..., event_id=...)`) and `HTTP(sse_guards=[...])`.
+- Added `WebSocketHub` (rooms, `join`/`leave`/`send`/`emit`/`broadcast`), heartbeat `ping_interval`/`ping_timeout`, and connection `guards`.
+- Added `@Subscribe` DTO validation and broker- / decorator-level `retries`, `retry_delay`, and `dlq` routing.
+
+## EventStack 0.6.0
+
+- Added typed HTTP/RPC exceptions (`EventStackException` and 18 standard 4xx/5xx subclasses) with custom exception mapping via `EventStackConfig(exceptions={...})`.
+- Added `Dto`, `DtoConfig`, `Field(..., error=...)`, `Secret`, `Email`, `NonEmptyStr`, `PositiveInt`, `@validator`, `@model_validator`, and `@computed` with automatic endpoint validation.
+- Added `Guard`, `Headers`, `RequestContext`, `@UseGuards`, `@Public`, `@Roles`, and automatic/subclassable `RolesGuard`.
+- Added `Middleware` and `@UseMiddleware` with an onion execution pipeline.
+
 ## EventStack 0.5.1
 
 - Added runtime stage management via `from eventstack.env import stage` (`stage.DEV`, `stage.STAGING`, `stage.PROD`, `stage.TEST`, `stage.create()`, `stage.set()`, `stage.unset()`, `stage.unset_all()`, `stage.get()`, `stage.has()`) with automatic CLI and `STAGE` / `EVENTSTACK_STAGE` environment detection.

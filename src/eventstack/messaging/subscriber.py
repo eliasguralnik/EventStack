@@ -267,6 +267,7 @@ def bind(
     dlq: str | None = None,
     *,
     exceptions: ExceptionRegistry | None = None,
+    metrics: Any = None,
 ):
     if isinstance(route_or_topic, SubscriptionRoute):
         route = route_or_topic
@@ -297,5 +298,11 @@ def bind(
                 dlq=eff_dlq,
                 publish_dlq=client.publish,
             )
+            if metrics is not None:
+                metrics.inc(
+                    "eventstack_subscriptions_total",
+                    topic=route.topic,
+                    status="ok" if ok else "error",
+                )
             if route.reply:
                 await client.publish({"data": value} if ok else value, route.reply)

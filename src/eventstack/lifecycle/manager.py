@@ -1,9 +1,10 @@
 import asyncio
 import inspect
-
 from collections.abc import Awaitable, Callable
+from datetime import datetime, tzinfo
 
 from ..logger import Logger
+from .cron import CronSchedule
 
 logger = Logger("Lifecycle")
 
@@ -17,6 +18,9 @@ class LifecycleManager:
 
         self._interval_hooks: list[
             tuple[LifecycleHook, float, bool]
+        ] = []
+        self._cron_hooks: list[
+            tuple[LifecycleHook, CronSchedule, tzinfo | None]
         ] = []
 
         self._interval_tasks: list[asyncio.Task[None]] = []
@@ -63,7 +67,9 @@ class LifecycleManager:
                 False,
             ) is True
 
-            if not is_startup and not is_shutdown and interval is None:
+            cron_meta = getattr(method, "__cron__", None)
+
+            if not is_startup and not is_shutdown and interval is None and cron_meta is None:
                 continue
 
             if not inspect.iscoroutinefunction(method):
@@ -87,6 +93,10 @@ class LifecycleManager:
                     (method, interval, immediate)
                 )
 
+            if cron_meta is not None:
+                schedule, tz = cron_meta
+                self._cron_hooks.append((method, schedule, tz))
+
     async def _run_interval(
         self,
         hook: LifecycleHook,
@@ -107,6 +117,24 @@ class LifecycleManager:
                 logger.exception(f"Interval execution failed for {hook.__qualname__}")
 
             await asyncio.sleep(seconds)
+
+    async def _run_cron(
+        self,
+        hook: LifecycleHook,
+        schedule: CronSchedule,
+        tz: tzinfo | None,
+    ) -> None:
+        while True:
+            now = datetime.now(tz)
+            next_dt = schedule.next_run(now)
+            delay = max(0.0, (next_dt - now).total_seconds())
+            await asyncio.sleep(delay)
+            try:
+                await hook()
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.exception(f"Cron execution failed for {hook.__qualname__}")
 
     async def startup(self) -> None:
         if self._started:
@@ -129,6 +157,14 @@ class LifecycleManager:
                 name=f"interval:{hook.__qualname__}",
             )
 
+            self._interval_tasks.append(task)
+
+        for hook, schedule, tz in self._cron_hooks:
+            logger.debug(f"Starting cron {hook.__qualname__} ({schedule.expression})")
+            task = asyncio.create_task(
+                self._run_cron(hook, schedule, tz),
+                name=f"cron:{hook.__qualname__}",
+            )
             self._interval_tasks.append(task)
 
         self._shutting_down = False

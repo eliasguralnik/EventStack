@@ -1,13 +1,61 @@
 [project]
 name = "eventstack"
-version = "0.8.3"
-description = "Modular async Python framework for messaging and RPC applications"
+version = "0.9.0"
+description = "NestJS-inspired modular async Python framework for RPC, HTTP/SSE, WebSocket, gRPC, and event-driven messaging (MQTT, Kafka, RabbitMQ, Redis, NATS) with DI, Guards, DTOs, Rate Limiting, Cron, Metrics, and Studio UI."
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [
+    { name = "Elias Guralnik", email = "contact@guralnik.dev" },
+]
 requires-python = ">=3.11"
+keywords = [
+    "async",
+    "asyncio",
+    "framework",
+    "nestjs",
+    "rpc",
+    "microservices",
+    "event-driven",
+    "messaging",
+    "dependency-injection",
+    "pydantic",
+    "http",
+    "sse",
+    "websocket",
+    "grpc",
+    "mqtt",
+    "kafka",
+    "rabbitmq",
+    "redis",
+    "nats",
+    "rate-limiting",
+    "prometheus",
+    "cron",
+]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Framework :: AsyncIO",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Internet :: WWW/HTTP :: HTTP Servers",
+    "Topic :: Software Development :: Libraries :: Application Frameworks",
+    "Topic :: System :: Distributed Computing",
+    "Typing :: Typed",
+]
 dependencies = [
     "pydantic>=2,<3",
     "python-dotenv>=1,<2",
 ]
+
+[project.urls]
+Homepage = "https://github.com/eliasguralnik/EventStack"
+Repository = "https://github.com/eliasguralnik/EventStack"
+Issues = "https://github.com/eliasguralnik/EventStack/issues"
+Changelog = "https://github.com/eliasguralnik/EventStack/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 mqtt = ["faststream[mqtt]>=0.7,<0.8"]

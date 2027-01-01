@@ -18,6 +18,7 @@ from ..health import HealthRegistry
 from ..lifecycle import LifecycleManager
 from ..logger.context import set_request
 from ..messaging.subscriber import invoke_subscription, resolve_dlq_topic
+from ..metrics import Metrics
 from ..transports import MQTT
 from .broker import MemoryBrokerClient, PublishedMessage
 
@@ -104,6 +105,10 @@ class TestStack:
     def schema(self) -> dict[str, Any]:
         """Return the generated JSON-Schema manifest (same as GET /schema)."""
         return self.app.schema()
+
+    def metrics(self) -> str:
+        """Render recorded Prometheus metrics (same as GET /metrics)."""
+        return self.app.container.resolve(Metrics).render_prometheus()
 
     @overload
     async def call(
@@ -252,6 +257,11 @@ class TestStack:
                         retry_delay=eff_delay,
                         dlq=eff_dlq,
                         publish_dlq=client.publish,
+                    )
+                    app.container.resolve(Metrics).inc(
+                        "eventstack_subscriptions_total",
+                        topic=topic,
+                        status="ok" if ok else "error",
                     )
                     results.append(value)
                     if route.reply:

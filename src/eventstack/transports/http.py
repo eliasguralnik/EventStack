@@ -17,6 +17,7 @@ from ..environment import EnvironmentSettings, stage as runtime_stage
 from ..exceptions import EventStackException
 from ..guards import Guard, GuardRegistry, Headers, RequestContext, set_request_context
 from ..health import HealthRegistry
+from ..metrics import Metrics
 from ..schema import build_schema
 from .base import Port, Server
 
@@ -230,7 +231,18 @@ async def http_server(settings, container, name=None, *, eventstack_app=None):
     dispatcher = container.resolve(Dispatcher)
     cors: CORS | None = settings.cors
 
-    middlewares = []
+    @web.middleware
+    async def security_headers_middleware(request, handler):
+        try:
+            response = await handler(request)
+        except web.HTTPException as exc:
+            exc.headers.setdefault("X-Content-Type-Options", "nosniff")
+            raise
+        if not response.prepared:
+            response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        return response
+
+    middlewares = [security_headers_middleware]
     if cors is not None:
 
         @web.middleware
@@ -301,12 +313,15 @@ async def http_server(settings, container, name=None, *, eventstack_app=None):
             message = ApiRequest.model_validate_json(raw_body)
         except ValidationError:
             raise web.HTTPBadRequest(text="Invalid request") from None
+        resp_headers: dict[str, str] = {}
         result = await dispatcher.dispatch(
             message,
             transport=name,
             transport_type=type(settings),
             headers=dict(request.headers),
             timeout=settings.timeout,
+            state={"remote": request.remote} if request.remote else None,
+            response_headers=resp_headers,
         )
         status = 200 if result.success else (
             result.status or (404 if result.error == "Endpoint not found" else 500)
@@ -315,6 +330,7 @@ async def http_server(settings, container, name=None, *, eventstack_app=None):
             text=result.model_dump_json(),
             status=status,
             content_type="application/json",
+            headers=resp_headers,
         )
 
     app = web.Application(
@@ -334,9 +350,26 @@ async def http_server(settings, container, name=None, *, eventstack_app=None):
 
         app.router.add_get("/health", liveness)
         app.router.add_get("/ready", readiness)
+    if settings.metrics and container.has(Metrics):
+        metrics_registry = container.resolve(Metrics)
+
+        async def metrics_endpoint(request):
+            return web.Response(
+                text=metrics_registry.render_prometheus(),
+                status=200,
+                content_type="text/plain",
+                charset="utf-8",
+                headers={"Cache-Control": "no-store"},
+            )
+
+        app.router.add_get("/metrics", metrics_endpoint)
     if eventstack_app is not None and settings.schema_enabled():
         async def schema_endpoint(request):
-            return web.json_response(build_schema(eventstack_app), status=200)
+            return web.json_response(
+                build_schema(eventstack_app),
+                status=200,
+                headers={"Cache-Control": "no-store"},
+            )
 
         app.router.add_get("/schema", schema_endpoint)
 
@@ -345,7 +378,12 @@ async def http_server(settings, container, name=None, *, eventstack_app=None):
             docs_html = docs_file.read_text(encoding="utf-8")
 
             async def docs_endpoint(request):
-                return web.Response(text=docs_html, content_type="text/html", charset="utf-8")
+                return web.Response(
+                    text=docs_html,
+                    content_type="text/html",
+                    charset="utf-8",
+                    headers={"Cache-Control": "no-store"},
+                )
 
             app.router.add_get("/docs", docs_endpoint)
     if settings.sse:
@@ -394,7 +432,11 @@ async def http_server(settings, container, name=None, *, eventstack_app=None):
             return await events.stream(request, channels=channels, cors=cors)
 
         app.router.add_get("/events", stream)
-    runner = web.AppRunner(app, shutdown_timeout=1, handler_cancellation=True)
+    runner = web.AppRunner(
+        app,
+        shutdown_timeout=settings.shutdown_timeout,
+        handler_cancellation=True,
+    )
     try:
         await runner.setup()
         await web.TCPSite(runner, settings.host, settings.port).start()
@@ -408,6 +450,7 @@ class HTTP(Server):
     sse: bool = False
     sse_guards: list[Any] = Field(default_factory=list)
     health: bool = True
+    metrics: bool = False
     expose_schema: bool | None = None
     cors: CORS | None = None
     max_body_size: int = Field(default=1024 * 1024, ge=1)

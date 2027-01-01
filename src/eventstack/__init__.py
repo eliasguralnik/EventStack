@@ -1,4 +1,5 @@
 from .app import EventStack
+from .api import Controller, Endpoint
 from .config import EventStackConfig, Studio
 from .core import Container, Module, Provider, Scope, provide, register_modules
 from .dto import Dto
@@ -18,9 +19,12 @@ from .exceptions import (
 )
 from .guards import Guard, Headers, Public, RequestContext, Roles, RolesGuard, UseGuards
 from .health import HealthCheck, HealthRegistry
+from .lifecycle import Cron, Interval, OnShutdown, OnStartup
 from .logger import Log, Logger, Logging
 from .messaging import Inject, Publish, Publisher, Subscribe
+from .metrics import Metrics
 from .middleware import Middleware, UseMiddleware
+from .throttle import MemoryThrottleStore, Throttle, ThrottleConfig, ThrottleStore
 from .transports import (
     CORS,
     Events,
@@ -41,7 +45,10 @@ __all__ = [
     "CORS",
     "ConflictException",
     "Container",
+    "Controller",
+    "Cron",
     "Dto",
+    "Endpoint",
     "EventStack",
     "EventStackConfig",
     "EventStackException",
@@ -56,15 +63,20 @@ __all__ = [
     "HttpException",
     "Inject",
     "InternalServerErrorException",
+    "Interval",
     "Kafka",
     "Log",
     "Logger",
     "Logging",
     "MQTT",
+    "MemoryThrottleStore",
+    "Metrics",
     "Middleware",
     "Module",
     "NATS",
     "NotFoundException",
+    "OnShutdown",
+    "OnStartup",
     "Provider",
     "Public",
     "Publish",
@@ -78,6 +90,9 @@ __all__ = [
     "ServiceUnavailableException",
     "Studio",
     "Subscribe",
+    "Throttle",
+    "ThrottleConfig",
+    "ThrottleStore",
     "TooManyRequestsException",
     "Transport",
     "UnauthorizedException",

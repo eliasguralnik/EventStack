@@ -8,6 +8,7 @@ from .exceptions import EventStackException
 from .guards import Guard
 from .logger import Logging
 from .middleware import Middleware
+from .throttle import ThrottleConfig
 from .transports import Broker, Host, Name, Port, Server, Transport
 
 
@@ -34,6 +35,7 @@ class EventStackConfig(Settings):
     default_broker: Name | None = None
     logging: Logging | None = None
     studio: Studio = Field(default_factory=Studio)
+    throttle: ThrottleConfig | None = None
     exceptions: dict[type[BaseException], Any] = Field(default_factory=dict)
     guards: list[Any] = Field(default_factory=list)
     middleware: list[Any] = Field(default_factory=list)

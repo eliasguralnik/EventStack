@@ -38,7 +38,7 @@ async def grpc_server(settings, container, name=None):
         await server.start()
         yield server
     finally:
-        await server.stop(1)
+        await server.stop(settings.shutdown_timeout)
 
 
 class GRPC(Server):

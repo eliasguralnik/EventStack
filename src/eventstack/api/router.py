@@ -1,6 +1,7 @@
 import inspect
 from collections.abc import Callable
 from functools import wraps
+from typing import Any
 
 from ..logger import Logger
 
@@ -15,6 +16,7 @@ class ApiRouter:
         self._public: dict[str, bool] = {}
         self._roles: dict[str, tuple[str, ...]] = {}
         self._middleware: dict[str, tuple] = {}
+        self._throttle: dict[str, Any] = {}
 
     def register_controller(self, controller: object) -> None:
         prefix = getattr(controller, "__controller_prefix__", None)
@@ -29,6 +31,7 @@ class ApiRouter:
         controller_public = bool(getattr(controller_cls, "__is_public__", False))
         controller_roles = tuple(getattr(controller_cls, "__roles__", ()))
         controller_middleware = tuple(getattr(controller_cls, "__middleware__", ()))
+        controller_throttle = getattr(controller_cls, "__throttle__", None)
 
         for _, method in inspect.getmembers(controller, inspect.ismethod):
             endpoint = getattr(method, "__endpoint_name__", None)
@@ -65,6 +68,7 @@ class ApiRouter:
                 *controller_middleware,
                 *tuple(getattr(method, "__middleware__", ())),
             )
+            self._throttle[action] = getattr(method, "__throttle__", controller_throttle)
             _router_logger.debug(f"{action} registered")
 
     def register_scoped_controller(
@@ -85,6 +89,7 @@ class ApiRouter:
         controller_public = bool(getattr(controller_cls, "__is_public__", False))
         controller_roles = tuple(getattr(controller_cls, "__roles__", ()))
         controller_middleware = tuple(getattr(controller_cls, "__middleware__", ()))
+        controller_throttle = getattr(controller_cls, "__throttle__", None)
 
         for method_name, func in inspect.getmembers(controller_cls, inspect.isfunction):
             endpoint = getattr(func, "__endpoint_name__", None)
@@ -132,6 +137,7 @@ class ApiRouter:
                 *controller_middleware,
                 *tuple(getattr(func, "__middleware__", ())),
             )
+            self._throttle[action] = getattr(func, "__throttle__", controller_throttle)
             _router_logger.debug(f"{action} registered")
 
     def resolve(
@@ -165,3 +171,6 @@ class ApiRouter:
 
     def middleware_for(self, action: str) -> tuple:
         return self._middleware.get(action, ())
+
+    def throttle_for(self, action: str) -> Any:
+        return self._throttle.get(action)
