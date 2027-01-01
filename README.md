@@ -6,10 +6,10 @@ EventStack wires services into controllers using constructor type hints.
 ## Create an application
 
 With Python 3.11+ and uv, run these commands from the directory where you
-want to create your project. Use EventStack 0.5.0 or later.
+want to create your project. Use EventStack 0.5.1 or later.
 
 ```sh
-uvx --from "eventstack>=0.5.0,<0.6" eventstack new my-app
+uvx --from "eventstack>=0.5.1,<0.6" eventstack new my-app
 cd my-app
 uv run eventstack add websocket
 uv run eventstack g module users

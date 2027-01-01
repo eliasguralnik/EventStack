@@ -1,19 +1,68 @@
 """EventStack application runtime and lifecycle orchestration."""
 import asyncio
+import importlib.metadata
 import inspect
 import logging
 import os
 import signal
+import sys
 import threading
+import time
 from contextlib import AsyncExitStack, asynccontextmanager
 from functools import wraps
 from typing import Any
 
 from .config import EventStackConfig
 from .core import Container, register_modules
+from .environment import stage as runtime_stage
 from .lifecycle import LifecycleManager
+from .logger import Logger
+from .logger.formatters import should_use_colors, supports_unicode
 from .messaging import Publisher
-from .transports import Broker, Events, RabbitMQ, WebSocket
+from .transports import Broker, Events, RabbitMQ, Server, WebSocket
+
+
+def _package_version() -> str:
+    try:
+        return importlib.metadata.version("eventstack")
+    except importlib.metadata.PackageNotFoundError:
+        return "0.5.1"
+
+
+def _banner_allowed(config_logging: Any) -> bool:
+    if runtime_stage.has(runtime_stage.TEST):
+        return False
+    if config_logging is not None and config_logging.format == "json":
+        return False
+    return True
+
+
+def _print_startup_header(config_logging: Any) -> None:
+    if not _banner_allowed(config_logging):
+        return
+    use_colors = should_use_colors(config_logging.colors if config_logging else None, sys.stdout)
+    stages = ", ".join(sorted(runtime_stage.get())).upper() or "NONE"
+    level_name = logging.getLevelName(Logger._target_level())
+    version = _package_version()
+    if use_colors:
+        print(
+            f"\n  \033[1mEventStack\033[0m  \033[2mv{version}\033[0m"
+            f"                     \033[36m{stages}\033[0m  \033[2mlevel={level_name}\033[0m\n",
+            flush=True,
+        )
+    else:
+        print(f"\n  EventStack  v{version}                     {stages}  level={level_name}\n", flush=True)
+
+
+def _print_ready(ready_ms: int, config_logging: Any) -> None:
+    if not _banner_allowed(config_logging):
+        return
+    use_colors = should_use_colors(config_logging.colors if config_logging else None, sys.stdout)
+    check = "✓" if supports_unicode(sys.stdout) else "OK"
+    if use_colors:
+        print(f"\n  \033[32m{check}\033[0m Application ready in {ready_ms}ms\n", flush=True)
+    else:
+        print(f"\n  {check} Application ready in {ready_ms}ms\n", flush=True)
 
 
 class EventStack:
@@ -24,6 +73,10 @@ class EventStack:
         *,
         overrides: dict[type, Any] | None = None,
     ):
+        if config.logging is not None:
+            Logger.configure(config.logging)
+        self._logging_config = config.logging
+        self._ready_ms = 0
         self.container = Container()
         for token, replacement in (overrides or {}).items():
             self.container.override(token, replacement)
@@ -89,24 +142,36 @@ class EventStack:
 
     @asynccontextmanager
     async def lifespan(self):
+        app_logger = Logger("Application")
+        start = time.perf_counter()
+        app_logger.info("Starting application")
         lifecycle = self.container.resolve(LifecycleManager)
         async with AsyncExitStack() as stack:
             for name, transport in self.transports.items():
-                logging.getLogger(__name__).debug("Starting %s (%s)", name, type(transport).__name__)
+                kind = type(transport).__name__
                 try:
                     await stack.enter_async_context(transport.open(self, name))
                 except ImportError as exc:
                     extra = {RabbitMQ: "rabbit", WebSocket: "websocket"}.get(
-                        type(transport), type(transport).__name__.lower()
+                        type(transport), kind.lower()
                     )
                     raise RuntimeError(f"Cannot load {name}. Run eventstack add {extra}") from exc
+                if isinstance(transport, Server):
+                    Logger(kind).success(f"Listening on {transport.host}:{transport.port}")
+                else:
+                    Logger(kind).success(f"{name} connected")
             stack.push_async_callback(lifecycle.shutdown)
             await lifecycle.startup()
-            yield self
+            self._ready_ms = round((time.perf_counter() - start) * 1000)
+            try:
+                yield self
+            finally:
+                app_logger.info("Application stopped")
 
     async def serve(self):
+        _print_startup_header(self._logging_config)
         async with self.lifespan():
-            print("EventStack ready:", ", ".join(self.transports), flush=True)
+            _print_ready(self._ready_ms, self._logging_config)
             if os.name == "nt":
                 # Let Python process console signals even with no active sockets.
                 while True:
@@ -115,10 +180,9 @@ class EventStack:
                 await asyncio.Event().wait()
 
     def run(self):
-        dev = os.environ.pop("_EVENTSTACK_DEV", None) == "1"
+        dev = os.environ.get("_EVENTSTACK_DEV") == "1"
         if dev:
-            logging.basicConfig(format="[%(name)s] %(levelname)s %(message)s")
-            logging.getLogger("eventstack").setLevel(logging.DEBUG)
+            runtime_stage.set(runtime_stage.DEV)
         with asyncio.Runner() as runner:
             loop = runner.get_loop()
             task = loop.create_task(self.serve())

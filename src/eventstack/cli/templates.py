@@ -55,7 +55,7 @@ PYPROJECT = '''[project]
 name = "eventstack-app"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = ["eventstack>=0.5.0,<0.6"]
+dependencies = ["eventstack>=0.5.1,<0.6"]
 '''
 
 

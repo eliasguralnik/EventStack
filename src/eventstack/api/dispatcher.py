@@ -1,10 +1,12 @@
-import logging
+import time
 
 from ..core.container import Container
+from ..logger import Logger
+from ..logger.context import set_request
 from .dto import ApiRequest, ApiResponse
 from .router import ApiRouter
 
-logger = logging.getLogger(__name__)
+_router_logger = Logger("Router")
 
 
 class Dispatcher:
@@ -32,27 +34,36 @@ class Dispatcher:
                 error="Endpoint not found",
             )
 
-        try:
-            if self.container is not None:
-                async with self.container.scope():
+        req_id = request.id.strip() if isinstance(request.id, str) and request.id.strip() else None
+        with set_request(req_id):
+            _router_logger.debug(f"→ {request.action}")
+            start = time.perf_counter()
+            try:
+                if self.container is not None:
+                    async with self.container.scope():
+                        result = await handler(**request.data)
+                else:
                     result = await handler(**request.data)
-            else:
-                result = await handler(**request.data)
 
-            return ApiResponse(
-                id=request.id,
-                success=True,
-                data=result,
-            )
+                duration_ms = round((time.perf_counter() - start) * 1000, 1)
+                _router_logger.debug(
+                    f"← {request.action} ({duration_ms:.0f}ms)",
+                    duration_ms=duration_ms,
+                )
+                return ApiResponse(
+                    id=request.id,
+                    success=True,
+                    data=result,
+                )
 
-        except Exception:
-            logger.exception(
-                "Failed to execute endpoint: %s",
-                request.action,
-            )
-
-            return ApiResponse(
-                id=request.id,
-                success=False,
-                error="Internal server error",
-            )
+            except Exception:
+                duration_ms = round((time.perf_counter() - start) * 1000, 1)
+                _router_logger.exception(
+                    f"✗ {request.action} failed",
+                    duration_ms=duration_ms,
+                )
+                return ApiResponse(
+                    id=request.id,
+                    success=False,
+                    error="Internal server error",
+                )

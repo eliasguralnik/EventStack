@@ -3,6 +3,10 @@ import inspect
 from functools import wraps
 from typing import Any
 
+from ..logger import Logger
+
+_publisher_logger = Logger("Publisher")
+
 
 def _check_topic(topic):
     if not isinstance(topic, str) or not topic.strip():
@@ -42,6 +46,7 @@ class Publisher:
                 raise RuntimeError(f"Broker {name} is not running")
         for name in names:
             await self._clients[name].publish(message, topic)
+            _publisher_logger.debug(f"→ {topic} [{name}]")
 
     def _bind(self, instance):
         for _, method in inspect.getmembers(instance, inspect.ismethod):

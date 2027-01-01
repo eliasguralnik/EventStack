@@ -1,6 +1,7 @@
 """Application configuration models."""
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from .logger import Logging
 from .transports import Broker, Name, Server, Transport
 
 
@@ -10,6 +11,7 @@ class Settings(BaseModel):
 
 class EventStackConfig(Settings):
     default_broker: Name | None = None
+    logging: Logging | None = None
     transports: dict[Name, Transport] = Field(default_factory=dict)
 
     @field_validator("transports", mode="before")

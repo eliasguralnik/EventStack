@@ -2,6 +2,10 @@ import inspect
 from collections.abc import Callable
 from functools import wraps
 
+from ..logger import Logger
+
+_router_logger = Logger("Router")
+
 
 class ApiRouter:
     def __init__(self) -> None:
@@ -29,6 +33,7 @@ class ApiRouter:
 
             self._routes[action] = method
             self._transports[action] = getattr(method, "__endpoint_transport__", None)
+            _router_logger.debug(f"{action} registered")
 
     def register_scoped_controller(
         self,
@@ -68,6 +73,7 @@ class ApiRouter:
 
             self._routes[action] = _make_handler(method_name, func)
             self._transports[action] = getattr(func, "__endpoint_transport__", None)
+            _router_logger.debug(f"{action} registered")
 
     def resolve(
         self,

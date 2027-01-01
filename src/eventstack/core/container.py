@@ -45,6 +45,7 @@ class Container:
     def __init__(self) -> None:
         self._instances: dict[type, Any] = {}
         self._bindings: dict[type, Provider] = {}
+        self._contextual: dict[type, Callable[[type | None], Any]] = {}
         self._overrides: dict[type, Any] = {}
         self._known: set[type] = set()
         self._scope_var: ContextVar[dict[type, Any] | None] = ContextVar(
@@ -76,7 +77,17 @@ class Container:
             token in self._instances
             or token in self._overrides
             or token in self._bindings
+            or token in self._contextual
         )
+
+    def register_contextual(
+        self,
+        token: type[T],
+        factory: Callable[[type | None], T],
+    ) -> None:
+        """Register a token built per consuming class (e.g. Logger per service)."""
+        self._known.add(token)
+        self._contextual[token] = factory
 
     def register_instance(self, token: type[T], instance: T) -> None:
         self._known.add(token)
@@ -210,9 +221,15 @@ class Container:
         return check(token)
 
     def resolve(self, token: type[T]) -> T:
-        return self._resolve(token, ())
+        return self._resolve(token, (), consumer=None)
 
-    def _resolve(self, token: type[T], chain: tuple[type, ...]) -> T:
+    def _resolve(
+        self,
+        token: type[T],
+        chain: tuple[type, ...],
+        *,
+        consumer: type | None = None,
+    ) -> T:
         if token in self._instances:
             return self._instances[token]
 
@@ -228,6 +245,9 @@ class Container:
                 )
             self._instances[token] = replacement
             return replacement
+
+        if token in self._contextual:
+            return self._contextual[token](consumer)
 
         if token not in self._bindings:
             name = _format_token(token)
@@ -327,6 +347,7 @@ class Container:
             provider.__name__,
             skip_self=True,
             chain=chain,
+            consumer=provider,
         )
         return provider(**dependencies)
 
@@ -337,6 +358,7 @@ class Container:
         *,
         skip_self: bool,
         chain: tuple[type, ...],
+        consumer: type | None = None,
     ) -> dict[str, Any]:
         signature = inspect.signature(callable_obj)
         hints = get_type_hints(callable_obj)
@@ -373,6 +395,6 @@ class Container:
             if has_default and not self._is_registered(dependency_type):
                 continue
 
-            dependencies[name] = self._resolve(dependency_type, chain)
+            dependencies[name] = self._resolve(dependency_type, chain, consumer=consumer)
 
         return dependencies

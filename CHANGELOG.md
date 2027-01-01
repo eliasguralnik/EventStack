@@ -1,3 +1,9 @@
+## EventStack 0.5.1
+
+- Added runtime stage management via `from eventstack.env import stage` (`stage.DEV`, `stage.STAGING`, `stage.PROD`, `stage.TEST`, `stage.create()`, `stage.set()`, `stage.unset()`, `stage.unset_all()`, `stage.get()`, `stage.has()`) with automatic CLI and `STAGE` / `EVENTSTACK_STAGE` environment detection.
+- Added the zero-config structured `Logger` (`from eventstack.logger import Logger`) with automatic module/class DI context, stage filtering, custom levels (`Logger.add_level(..., above=..., below=..., level=...)`, `Logger.set_color()`), async-safe request IDs (`get_request()` / `set_request()`), `logger.context()`, `logger.timer()`, automatic recursive secret redaction (including Pydantic `SecretStr`), and the `@Log` decorator (supporting classes, methods, call-tree indentation, and `flow=True` dev line tracing).
+- Added `Logging(...)` configuration in `EventStackConfig` (`level`, `format="pretty"|"json"`, `colors`, `hide`, `levels`, `redact`, `on_error`, and `env_prefix="LOG"`), zero-dependency ANSI `PrettyFormatter` with code tracebacks, `JsonFormatter`, startup banner, and automatic framework logging across modules, router, transports, publisher, and lifecycle.
+
 ## EventStack 0.5.0
 
 - Added custom providers via `provide(token, use_class=..., use_value=..., use_factory=...)` with automatic DI for factories and Protocol/ABC bindings.

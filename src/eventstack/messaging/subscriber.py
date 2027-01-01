@@ -6,6 +6,8 @@ from typing import TYPE_CHECKING
 
 from pydantic import ConfigDict, validate_call
 
+from ..logger.context import set_request
+
 if TYPE_CHECKING:
     from ..transports.base import Broker
 
@@ -29,6 +31,7 @@ def bind(settings, client, topic, reply, method):
 
     @settings.subscriber(client, topic)
     async def receive(payload: dict):
-        result = await handler(**payload)
-        if reply:
-            await client.publish({"data": result}, reply)
+        with set_request():
+            result = await handler(**payload)
+            if reply:
+                await client.publish({"data": result}, reply)

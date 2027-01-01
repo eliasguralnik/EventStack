@@ -14,6 +14,7 @@ from ..app import EventStack
 from ..config import EventStackConfig
 from ..core import Container
 from ..lifecycle import LifecycleManager
+from ..logger.context import set_request
 from ..transports import MQTT
 from .broker import MemoryBrokerClient, PublishedMessage
 
@@ -192,13 +193,14 @@ class TestStack:
             raise ValueError(f"No subscriber registered for topic: {topic}")
 
         results: list[Any] = []
-        async with app.container.scope():
-            for name, reply, method in matches:
-                handler = validate_call(method, config=ConfigDict(strict=True))
-                result = await handler(**data)
-                results.append(result)
-                if reply:
-                    await app.publisher._clients[name].publish({"data": result}, reply)
+        with set_request():
+            async with app.container.scope():
+                for name, reply, method in matches:
+                    handler = validate_call(method, config=ConfigDict(strict=True))
+                    result = await handler(**data)
+                    results.append(result)
+                    if reply:
+                        await app.publisher._clients[name].publish({"data": result}, reply)
         return results
 
     async def __aenter__(self) -> Self:

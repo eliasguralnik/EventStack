@@ -1,11 +1,11 @@
 import asyncio
 import inspect
-import logging
 
 from collections.abc import Awaitable, Callable
 
+from ..logger import Logger
 
-logger = logging.getLogger(__name__)
+logger = Logger("Lifecycle")
 
 LifecycleHook = Callable[[], Awaitable[None]]
 
@@ -99,10 +99,7 @@ class LifecycleManager:
                 raise
 
             except Exception:
-                logger.exception(
-                    "Interval execution failed for %s",
-                    hook.__qualname__,
-                )
+                logger.exception(f"Interval execution failed for {hook.__qualname__}")
 
             await asyncio.sleep(seconds)
 
@@ -111,19 +108,12 @@ class LifecycleManager:
             return
 
         for hook in self._startup_hooks:
-            logger.info(
-                "Starting %s",
-                hook.__qualname__,
-            )
+            logger.debug(f"Starting {hook.__qualname__}")
 
             await hook()
 
         for hook, seconds, immediate in self._interval_hooks:
-            logger.info(
-                "Starting interval %s every %s seconds",
-                hook.__qualname__,
-                seconds,
-            )
+            logger.debug(f"Starting interval {hook.__qualname__} every {seconds}s")
 
             task = asyncio.create_task(
                 self._run_interval(
@@ -140,10 +130,7 @@ class LifecycleManager:
 
     async def shutdown(self) -> None:
         for task in self._interval_tasks:
-            logger.info(
-                "Stopping %s",
-                task.get_name(),
-            )
+            logger.debug(f"Stopping {task.get_name()}")
 
             task.cancel()
 
@@ -157,17 +144,11 @@ class LifecycleManager:
 
         for hook in reversed(self._shutdown_hooks):
             try:
-                logger.info(
-                    "Stopping %s",
-                    hook.__qualname__,
-                )
+                logger.debug(f"Stopping {hook.__qualname__}")
 
                 await hook()
 
             except Exception:
-                logger.exception(
-                    "Failed to stop %s",
-                    hook.__qualname__,
-                )
+                logger.exception(f"Failed to stop {hook.__qualname__}")
 
         self._started = False

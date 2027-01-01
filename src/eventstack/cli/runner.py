@@ -96,7 +96,11 @@ def launch(mode: str | None = None):
     if mode == "test":
         if not (root / "tests").is_dir():
             raise SystemExit("No tests/ directory. Add unittest cases in tests/test_app.py.")
-        status = subprocess.run([python, "-c", _TEST_RUNNER], cwd=root).returncode
+        status = subprocess.run(
+            [python, "-c", _TEST_RUNNER],
+            cwd=root,
+            env={**os.environ, "_EVENTSTACK_TEST": "1"},
+        ).returncode
         raise SystemExit(status)
     if mode is None:
         if python != Path(sys.executable):

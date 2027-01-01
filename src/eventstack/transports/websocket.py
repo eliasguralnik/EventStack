@@ -10,13 +10,14 @@ from pydantic import ValidationError
 from ..api.dispatcher import Dispatcher
 from ..api.dto import ApiRequest, ApiResponse
 from ..lifecycle import OnShutdown, OnStartup
+from ..logger import Logger
 from .base import Port, Server
 
 if TYPE_CHECKING:
     from websockets.asyncio.server import Server as WSServer, ServerConnection
 
 
-logger = logging.getLogger(__name__)
+logger = Logger("WebSocket")
 
 
 class WebSocketServer:
@@ -55,11 +56,7 @@ class WebSocketServer:
             max_size=1024 * 1024,
         )
 
-        logger.info(
-            "WebSocket server listening on ws://%s:%s",
-            host,
-            port,
-        )
+        logger.debug(f"WebSocket server listening on ws://{host}:{port}")
 
     @OnShutdown()
     async def stop(self) -> None:
@@ -71,7 +68,7 @@ class WebSocketServer:
 
         self._server = None
 
-        logger.info("WebSocket server stopped")
+        logger.debug("WebSocket server stopped")
 
     async def _handle_connection(
         self,
@@ -80,10 +77,7 @@ class WebSocketServer:
 
         from websockets.exceptions import ConnectionClosed
 
-        logger.info(
-            "Client connected: %s",
-            connection.remote_address,
-        )
+        logger.info("Client connected", address=connection.remote_address)
 
         try:
             async for message in connection:
@@ -102,10 +96,7 @@ class WebSocketServer:
             pass
 
         finally:
-            logger.info(
-                "Client disconnected: %s",
-                connection.remote_address,
-            )
+            logger.info("Client disconnected", address=connection.remote_address)
 
     async def _handle_message(self, message: str) -> ApiResponse:
         try:

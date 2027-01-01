@@ -1,6 +1,7 @@
 from ..api.dispatcher import Dispatcher
 from ..api.router import ApiRouter
 from ..lifecycle import LifecycleManager
+from ..logger import Logger
 from .container import Container
 from .provider import Provider, Scope
 
@@ -28,11 +29,17 @@ def register_modules(
     global_exports: set[type] = set()
 
     container.register_instance(Container, container)
+    container.register_contextual(
+        Logger,
+        lambda consumer: Logger(consumer.__name__ if consumer is not None else "EventStack"),
+    )
     api_router = ApiRouter()
     container.register_instance(ApiRouter, api_router)
     container.register_provider(Dispatcher)
     lifecycle = LifecycleManager()
     container.register_instance(LifecycleManager, lifecycle)
+
+    module_logger = Logger("ModuleLoader")
 
     def visit(module: type) -> None:
         if not isinstance(module, type) or not hasattr(module, "__module_imports__"):
@@ -91,6 +98,8 @@ def register_modules(
                 encapsulated_owner[token] = module
                 if token not in exported_tokens:
                     private_tokens[token] = module
+
+        module_logger.debug(f"{module.__name__} initialized")
 
     visit(root)
     container.validate_overrides()
