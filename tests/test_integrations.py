@@ -113,7 +113,7 @@ class Integrations(unittest.IsolatedAsyncioTestCase):
                 test = getattr(importlib.import_module("faststream." + mod), "Test" + prefix + "Broker")
                 app = EventStack(Root, EventStackConfig(transports={"a": settings}))
                 client = settings.client()
-                bind(settings, client, *app.subscriptions["a"][0])
+                bind(settings, client, app.subscriptions["a"][0])
                 results = []
 
                 @client.subscriber("result")

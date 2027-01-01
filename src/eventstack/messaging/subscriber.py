@@ -259,10 +259,27 @@ async def invoke_subscription(
 def bind(
     settings,
     client,
-    route: SubscriptionRoute,
+    route_or_topic: SubscriptionRoute | str,
+    reply: str | None = None,
+    method: Any = None,
+    retries: int | None = None,
+    retry_delay: float | None = None,
+    dlq: str | None = None,
     *,
     exceptions: ExceptionRegistry | None = None,
 ):
+    if isinstance(route_or_topic, SubscriptionRoute):
+        route = route_or_topic
+    else:
+        route = SubscriptionRoute(
+            topic=route_or_topic,
+            reply=reply,
+            method=method,
+            retries=retries,
+            retry_delay=retry_delay,
+            dlq=dlq,
+        )
+
     eff_retries = route.retries if route.retries is not None else settings.retries
     eff_delay = route.retry_delay if route.retry_delay is not None else settings.retry_delay
     eff_dlq = resolve_dlq_topic(route.topic, route.dlq, settings.dlq)
