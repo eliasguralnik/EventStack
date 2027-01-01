@@ -101,6 +101,10 @@ class TestStack:
         """Run all @HealthCheck methods and return ``(ok, payload)`` (same as GET /ready)."""
         return await self.app.container.resolve(HealthRegistry).readiness()
 
+    def schema(self) -> dict[str, Any]:
+        """Return the generated JSON-Schema manifest (same as GET /schema)."""
+        return self.app.schema()
+
     @overload
     async def call(
         self,

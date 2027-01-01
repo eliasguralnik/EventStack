@@ -4,3 +4,5 @@ __pycache__/
 dist/
 .env
 .uv-cache/
+docs-ui/node_modules/
+docs-ui/dist/

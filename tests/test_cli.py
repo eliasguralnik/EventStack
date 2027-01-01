@@ -89,3 +89,57 @@ assert run_tests('tests') == 0
             main(["g", "module", "orders"])
         self.assertFalse(Path("modules/orders").exists())
         self.assertEqual(Path("main_module.py").read_text(), "# custom module")
+
+    def test_component_generators_global_and_module_scoped(self):
+        main(["init"])
+        main(["g", "m", "users"])
+
+        # Global generators (with aliases and redundant suffix stripping)
+        main(["g", "gu", "auth_guard"])
+        main(["g", "mw", "timing"])
+        main(["g", "dto", "create-user"])
+        main(["g", "c", "billing"])
+        main(["g", "s", "email"])
+        main(["g", "sub", "orders"])
+
+        expected_global = {
+            "guards/auth_guard.py": "class AuthGuard(Guard):",
+            "middleware/timing_middleware.py": "class TimingMiddleware(Middleware):",
+            "dtos/create_user_dto.py": "class CreateUserDto(Dto):",
+            "controllers/billing_controller.py": "class BillingController:",
+            "services/email_service.py": "class EmailService:",
+            "subscribers/orders_subscriber.py": "class OrdersSubscriber:",
+        }
+        for rel, marker in expected_global.items():
+            path = Path(rel)
+            self.assertTrue(path.is_file(), f"Missing {rel}")
+            text = path.read_text(encoding="utf-8")
+            self.assertIn(marker, text)
+            compile(text, rel, "exec")
+
+        # Module-scoped generators
+        main(["g", "dto", "users/update-user"])
+        main(["g", "guard", "users/owner"])
+        main(["g", "middleware", "users/audit"])
+        main(["g", "controller", "users/admin"])
+        main(["g", "service", "users/token"])
+        main(["g", "subscriber", "users/events"])
+
+        expected_mod = [
+            "modules/users/dto/update_user_dto.py",
+            "modules/users/guards/owner_guard.py",
+            "modules/users/middleware/audit_middleware.py",
+            "modules/users/admin_controller.py",
+            "modules/users/token_service.py",
+            "modules/users/events_subscriber.py",
+        ]
+        for rel in expected_mod:
+            path = Path(rel)
+            self.assertTrue(path.is_file(), f"Missing {rel}")
+            compile(path.read_text(encoding="utf-8"), rel, "exec")
+
+        # Existing file & unknown module rejected cleanly
+        with self.assertRaises(SystemExit):
+            main(["g", "guard", "auth"])
+        with self.assertRaises(SystemExit):
+            main(["g", "dto", "missing_mod/foo"])

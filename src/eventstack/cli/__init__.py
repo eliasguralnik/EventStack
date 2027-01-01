@@ -4,7 +4,16 @@ import runpy
 import sys
 from pathlib import Path
 
-from .scaffold import ALIASES, PROTOCOLS, add_protocols, create_project, generate_module
+from .routes import run_routes_command, run_schema_command
+from .scaffold import (
+    ALIASES,
+    GENERATE_ALIASES,
+    PROTOCOLS,
+    add_protocols,
+    create_project,
+    generate_component,
+)
+from .studio import run_studio_command
 
 
 def main(argv=None):
@@ -25,9 +34,34 @@ def main(argv=None):
     check.add_argument("operation", choices=["check"])
     add = commands.add_parser("add", help="Install protocols in this uv project")
     add.add_argument("protocols", nargs="+", choices=[*PROTOCOLS, *ALIASES, "all"])
-    generate = commands.add_parser("generate", aliases=["g"], help="Generate a module")
-    generate.add_argument("kind", choices=["module", "m"])
+    generate = commands.add_parser(
+        "generate",
+        aliases=["g"],
+        help="Generate a module, guard, middleware, dto, controller, service, or subscriber",
+    )
+    generate.add_argument("kind", choices=list(GENERATE_ALIASES))
     generate.add_argument("name")
+    routes = commands.add_parser(
+        "routes",
+        help="List registered RPC endpoints, subscriptions, and HTTP listeners",
+    )
+    routes.add_argument("--json", action="store_true", dest="as_json", help="Output as JSON")
+    routes.add_argument("--config", default="config.py", help="Path to config.py")
+    routes.add_argument("--module", default="main_module.py", help="Path to main_module.py")
+    schema_cmd = commands.add_parser(
+        "schema",
+        help="Export the auto-generated JSON schema for all endpoints and subscriptions",
+    )
+    schema_cmd.add_argument("--config", default="config.py", help="Path to config.py")
+    schema_cmd.add_argument("--module", default="main_module.py", help="Path to main_module.py")
+    studio_cmd = commands.add_parser(
+        "studio",
+        help="Start the local EventStack Studio UI on localhost",
+    )
+    studio_cmd.add_argument("--host", default=None, help="Override studio host")
+    studio_cmd.add_argument("--port", type=int, default=None, help="Override studio port")
+    studio_cmd.add_argument("--config", default="config.py", help="Path to config.py")
+    studio_cmd.add_argument("--module", default="main_module.py", help="Path to main_module.py")
     args = parser.parse_args(argv)
     if args.command in ("start", "dev"):
         from .runner import launch
@@ -57,8 +91,33 @@ def main(argv=None):
             print("Environment and configuration OK")
         elif args.command == "add":
             add_protocols(Path.cwd(), args.protocols)
+        elif args.command == "routes":
+            print(
+                run_routes_command(
+                    Path.cwd(),
+                    as_json=args.as_json,
+                    config_file=args.config,
+                    module_file=args.module,
+                )
+            )
+        elif args.command == "schema":
+            print(
+                run_schema_command(
+                    Path.cwd(),
+                    config_file=args.config,
+                    module_file=args.module,
+                )
+            )
+        elif args.command == "studio":
+            run_studio_command(
+                Path.cwd(),
+                host=args.host,
+                port=args.port,
+                config_file=args.config,
+                module_file=args.module,
+            )
         else:
-            generate_module(Path.cwd(), args.name)
+            generate_component(Path.cwd(), args.kind, args.name)
     except (ValueError, SyntaxError, OSError) as error:
         parser.error(str(error))
 

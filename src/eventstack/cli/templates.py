@@ -110,3 +110,65 @@ class {prefix}Spec:
         res = await self.stack.call({prefix}Controller.hello, name="Elias")
         expect(res).ok("Hello, Elias!")
 '''
+
+
+def guard_file(prefix: str) -> str:
+    return f'''from eventstack import Guard, RequestContext
+
+
+class {prefix}Guard(Guard):
+    async def can_activate(self, ctx: RequestContext) -> bool:
+        return True
+'''
+
+
+def middleware_file(prefix: str) -> str:
+    return f'''from eventstack import Middleware, RequestContext
+
+
+class {prefix}Middleware(Middleware):
+    async def handle(self, ctx: RequestContext, next):
+        return await next()
+'''
+
+
+def dto_file(prefix: str) -> str:
+    return f'''from eventstack.dto import Dto, Field
+
+
+class {prefix}Dto(Dto):
+    name: str = Field(min_length=1)
+'''
+
+
+def controller_file(name: str, prefix: str) -> str:
+    return f'''from eventstack.api import Controller, Endpoint
+
+
+@Controller("{name}")
+class {prefix}Controller:
+    @Endpoint("ping")
+    async def ping(self) -> str:
+        return "pong"
+'''
+
+
+def service_file(prefix: str) -> str:
+    return f'''class {prefix}Service:
+    async def execute(self) -> dict[str, str]:
+        return {{"status": "ok"}}
+'''
+
+
+def subscriber_file(name: str, prefix: str) -> str:
+    return f'''from eventstack import Subscribe
+from eventstack.api import Controller
+
+
+@Controller("{name}")
+class {prefix}Subscriber:
+    @Subscribe("{name}/events")
+    async def on_event(self, payload: dict) -> None:
+        pass
+'''
+

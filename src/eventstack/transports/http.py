@@ -5,6 +5,7 @@ import asyncio
 import json
 from collections.abc import Iterable, Mapping
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
@@ -12,10 +13,11 @@ from pydantic import Field, ValidationError, field_validator, model_validator
 
 from ..api.dispatcher import Dispatcher
 from ..api.dto import ApiRequest, ApiResponse
-from ..environment import EnvironmentSettings
+from ..environment import EnvironmentSettings, stage as runtime_stage
 from ..exceptions import EventStackException
 from ..guards import Guard, GuardRegistry, Headers, RequestContext, set_request_context
 from ..health import HealthRegistry
+from ..schema import build_schema
 from .base import Port, Server
 
 
@@ -222,7 +224,7 @@ class Events:
 
 
 @asynccontextmanager
-async def http_server(settings, container, name=None):
+async def http_server(settings, container, name=None, *, eventstack_app=None):
     from aiohttp import web
 
     dispatcher = container.resolve(Dispatcher)
@@ -332,6 +334,20 @@ async def http_server(settings, container, name=None):
 
         app.router.add_get("/health", liveness)
         app.router.add_get("/ready", readiness)
+    if eventstack_app is not None and settings.schema_enabled():
+        async def schema_endpoint(request):
+            return web.json_response(build_schema(eventstack_app), status=200)
+
+        app.router.add_get("/schema", schema_endpoint)
+
+        docs_file = Path(__file__).resolve().parents[1] / "docs_ui.html"
+        if docs_file.is_file():
+            docs_html = docs_file.read_text(encoding="utf-8")
+
+            async def docs_endpoint(request):
+                return web.Response(text=docs_html, content_type="text/html", charset="utf-8")
+
+            app.router.add_get("/docs", docs_endpoint)
     if settings.sse:
         events = container.resolve(Events)
         guard_registry = container.resolve(GuardRegistry)
@@ -392,8 +408,15 @@ class HTTP(Server):
     sse: bool = False
     sse_guards: list[Any] = Field(default_factory=list)
     health: bool = True
+    expose_schema: bool | None = None
     cors: CORS | None = None
     max_body_size: int = Field(default=1024 * 1024, ge=1)
+
+    def schema_enabled(self) -> bool:
+        """Return True when GET /schema should be exposed (auto-enabled in DEV stage)."""
+        if self.expose_schema is not None:
+            return self.expose_schema
+        return runtime_stage.has(runtime_stage.DEV)
 
     @field_validator("sse_guards", mode="before")
     @classmethod
@@ -424,5 +447,5 @@ class HTTP(Server):
 
     @asynccontextmanager
     async def open(self, app, name):
-        async with http_server(self, app.container, name=name) as runner:
+        async with http_server(self, app.container, name=name, eventstack_app=app) as runner:
             yield runner

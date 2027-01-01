@@ -14,9 +14,31 @@ from .templates import (
     MAIN_MODULE,
     PYPROJECT,
     TEST_APP,
+    controller_file,
+    dto_file,
+    guard_file,
+    middleware_file,
     module_files,
     module_test_file,
+    service_file,
+    subscriber_file,
 )
+
+GENERATE_ALIASES = {
+    "module": "module",
+    "m": "module",
+    "guard": "guard",
+    "gu": "guard",
+    "middleware": "middleware",
+    "mw": "middleware",
+    "dto": "dto",
+    "controller": "controller",
+    "c": "controller",
+    "service": "service",
+    "s": "service",
+    "subscriber": "subscriber",
+    "sub": "subscriber",
+}
 
 PROTOCOLS = {
     "mqtt": "MQTT()",
@@ -180,3 +202,98 @@ def generate_module(root: Path, raw_name: str) -> None:
             target.rmdir()
             raise
     print(f"Registered {prefix}Module in main_module.py. Try {name}.hello")
+
+
+def _normalize_identifier(raw: str, kind: str) -> str:
+    name = raw.replace("-", "_").lower()
+    if not re.fullmatch(r"[a-z][a-z0-9]*(_[a-z0-9]+)*", name) or keyword.iskeyword(name):
+        raise ValueError(f"Use a valid {kind} name like auth or create-user")
+    return name
+
+
+def generate_component(root: Path, raw_kind: str, raw_name: str) -> Path:
+    kind = GENERATE_ALIASES.get(raw_kind)
+    if kind is None:
+        raise ValueError(f"Unknown generator kind: {raw_kind}")
+    if kind == "module":
+        generate_module(root, raw_name)
+        return root / "modules" / raw_name.replace("-", "_").lower()
+
+    app = root / "main_module.py"
+    if app.is_symlink() or not app.is_file():
+        raise ValueError("Run this command in an EventStack project root")
+
+    parts = [p for p in raw_name.replace("\\", "/").split("/") if p]
+    if len(parts) == 1:
+        module_name = None
+        item_raw = parts[0]
+    elif len(parts) == 2:
+        module_name = _normalize_identifier(parts[0], "module")
+        item_raw = parts[1]
+    else:
+        raise ValueError("Use a name like 'auth' or '<module>/auth'")
+
+    name = _normalize_identifier(item_raw, kind)
+    suffix = f"_{kind}"
+    if name.endswith(suffix) and len(name) > len(suffix):
+        name = name[: -len(suffix)]
+    prefix = "".join(part.capitalize() for part in name.split("_"))
+
+    specs = {
+        "guard": ("guards", "guards", f"{name}_guard.py", f"{prefix}Guard", guard_file(prefix)),
+        "middleware": (
+            "middleware",
+            "middleware",
+            f"{name}_middleware.py",
+            f"{prefix}Middleware",
+            middleware_file(prefix),
+        ),
+        "dto": ("dtos", "dto", f"{name}_dto.py", f"{prefix}Dto", dto_file(prefix)),
+        "controller": (
+            "controllers",
+            None,
+            f"{name}_controller.py",
+            f"{prefix}Controller",
+            controller_file(name, prefix),
+        ),
+        "service": (
+            "services",
+            None,
+            f"{name}_service.py",
+            f"{prefix}Service",
+            service_file(prefix),
+        ),
+        "subscriber": (
+            "subscribers",
+            None,
+            f"{name}_subscriber.py",
+            f"{prefix}Subscriber",
+            subscriber_file(name, prefix),
+        ),
+    }
+    top_dir, mod_subdir, filename, class_name, content = specs[kind]
+
+    if module_name is not None:
+        mod_dir = root / "modules" / module_name
+        if not mod_dir.is_dir() or mod_dir.is_symlink():
+            raise ValueError(f"Module not found: {module_name}")
+        target_dir = (mod_dir / mod_subdir) if mod_subdir else mod_dir
+    else:
+        target_dir = root / top_dir
+
+    if target_dir.is_symlink():
+        raise ValueError(f"Refusing to write through symlink: {target_dir}")
+    target_dir.mkdir(parents=True, exist_ok=True)
+    init_file = target_dir / "__init__.py"
+    if not init_file.exists():
+        init_file.write_text("", encoding="utf-8")
+
+    target_file = target_dir / filename
+    if target_file.exists() or target_file.is_symlink():
+        raise ValueError(f"Already exists: {target_file.relative_to(root)}")
+    with target_file.open("x", encoding="utf-8") as file:
+        file.write(content)
+
+    rel = target_file.relative_to(root).as_posix()
+    print(f"Created {rel} ({class_name})")
+    return target_file

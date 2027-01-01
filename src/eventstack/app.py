@@ -30,7 +30,7 @@ def _package_version() -> str:
     try:
         return importlib.metadata.version("eventstack")
     except importlib.metadata.PackageNotFoundError:
-        return "0.7.0"
+        return "0.8.0"
 
 
 def _banner_allowed(config_logging: Any) -> bool:
@@ -111,6 +111,11 @@ class EventStack:
     def test(cls, root: type, config: EventStackConfig | None = None):
         from .testing import TestStack
         return TestStack(root, config)
+
+    def schema(self) -> dict[str, Any]:
+        """Build the JSON-Schema manifest for this application."""
+        from .schema import build_schema
+        return build_schema(self)
 
     def _bind(self, controller):
         for _, method in inspect.getmembers(controller, inspect.ismethod):

@@ -3,11 +3,19 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from .environment import EnvironmentSettings
 from .exceptions import EventStackException
 from .guards import Guard
 from .logger import Logging
 from .middleware import Middleware
-from .transports import Broker, Name, Server, Transport
+from .transports import Broker, Host, Name, Port, Server, Transport
+
+
+class Studio(EnvironmentSettings):
+    """Configuration for the local `eventstack studio` developer UI server."""
+
+    host: Host = "127.0.0.1"
+    port: Port = 4200
 
 
 class Settings(BaseModel):
@@ -17,6 +25,7 @@ class Settings(BaseModel):
 class EventStackConfig(Settings):
     default_broker: Name | None = None
     logging: Logging | None = None
+    studio: Studio = Field(default_factory=Studio)
     exceptions: dict[type[BaseException], Any] = Field(default_factory=dict)
     guards: list[Any] = Field(default_factory=list)
     middleware: list[Any] = Field(default_factory=list)

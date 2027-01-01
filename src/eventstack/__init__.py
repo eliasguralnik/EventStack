@@ -1,5 +1,5 @@
 from .app import EventStack
-from .config import EventStackConfig
+from .config import EventStackConfig, Studio
 from .core import Container, Module, Provider, Scope, provide, register_modules
 from .dto import Dto
 from .environment import env, stage
@@ -76,6 +76,7 @@ __all__ = [
     "RolesGuard",
     "Scope",
     "ServiceUnavailableException",
+    "Studio",
     "Subscribe",
     "TooManyRequestsException",
     "Transport",
