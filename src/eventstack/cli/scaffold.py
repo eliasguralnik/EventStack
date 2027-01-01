@@ -12,7 +12,6 @@ from .templates import (
     CONFIG,
     MAIN,
     MAIN_MODULE,
-    PYPROJECT,
     TEST_APP,
     controller_file,
     dto_file,
@@ -20,6 +19,7 @@ from .templates import (
     middleware_file,
     module_files,
     module_test_file,
+    pyproject_template,
     service_file,
     subscriber_file,
 )
@@ -131,7 +131,7 @@ def create_project(root: Path) -> None:
         "main_module.py": MAIN_MODULE,
         "modules/__init__.py": "",
         "tests/test_app.py": TEST_APP,
-        "pyproject.toml": PYPROJECT,
+        "pyproject.toml": pyproject_template(),
         ".gitignore": ".venv/\n__pycache__/\n.env\n",
     }
     # Keep projects generated from a local checkout on that checkout until release.

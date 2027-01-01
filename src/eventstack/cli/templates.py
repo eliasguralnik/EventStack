@@ -1,4 +1,30 @@
 """Code templates for project and module scaffolding."""
+import importlib.metadata
+
+
+def eventstack_dependency_spec() -> str:
+    """Build a compatible version range from the installed EventStack version."""
+    try:
+        version = importlib.metadata.version("eventstack")
+    except importlib.metadata.PackageNotFoundError:
+        version = "0.8.2"
+    parts = [int(p) for p in version.split(".")[:3] if p.isdigit()]
+    while len(parts) < 3:
+        parts.append(0)
+    major, minor, patch = parts[0], parts[1], parts[2]
+    if major == 0:
+        return f"eventstack>={major}.{minor}.{patch},<0.{minor + 1}"
+    return f"eventstack>={major}.{minor}.{patch},<{major + 1}.0"
+
+
+def pyproject_template() -> str:
+    return f'''[project]
+name = "eventstack-app"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["{eventstack_dependency_spec()}"]
+'''
+
 
 MAIN = '''from eventstack import EventStack
 
@@ -51,12 +77,7 @@ class AppSpec:
         expect(self.stack.get(Dispatcher)).instance_of(Dispatcher)
 '''
 
-PYPROJECT = '''[project]
-name = "eventstack-app"
-version = "0.1.0"
-requires-python = ">=3.11"
-dependencies = ["eventstack>=0.5.1,<0.6"]
-'''
+PYPROJECT = pyproject_template()
 
 
 def module_files(name: str, prefix: str) -> dict[str, str]:

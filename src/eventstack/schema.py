@@ -11,6 +11,7 @@ from .dto import _compile_handler_spec
 from .guards import GuardRegistry
 from .messaging.subscriber import resolve_dlq_topic
 from .middleware import MiddlewareRegistry
+from .transports.base import Server
 
 if TYPE_CHECKING:
     from .app import EventStack
@@ -117,6 +118,20 @@ def build_schema(app: EventStack) -> dict[str, Any]:
         elif isinstance(allowed_transport, type):
             transport_label = allowed_transport.__name__
 
+        protocols: list[str] = []
+        for t_name, t_obj in app.transports.items():
+            if not isinstance(t_obj, Server):
+                continue
+            if allowed_transport is None:
+                protocols.append(type(t_obj).__name__)
+            elif isinstance(allowed_transport, str) and allowed_transport == t_name:
+                protocols.append(type(t_obj).__name__)
+            elif isinstance(allowed_transport, type) and isinstance(t_obj, allowed_transport):
+                protocols.append(type(t_obj).__name__)
+        protocols = list(dict.fromkeys(protocols)) or (
+            [transport_label] if transport_label else ["RPC"]
+        )
+
         actions[action] = {
             "description": inspect.getdoc(raw_func),
             "public": is_public,
@@ -124,6 +139,7 @@ def build_schema(app: EventStack) -> dict[str, Any]:
             "roles": list(roles),
             "middleware": [_display_name(m) for m in effective_mw],
             "transport": transport_label,
+            "protocols": protocols,
             "input": _input_schema(handler),
             "output": _output_schema(handler),
         }

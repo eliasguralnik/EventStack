@@ -1,229 +1,514 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import type { AppSchema } from "./lib/types";
+  import ActionView from "./lib/ActionView.svelte";
+  import HealthTransportsView from "./lib/HealthTransportsView.svelte";
+  import ProtocolBadge from "./lib/ProtocolBadge.svelte";
+  import SseView from "./lib/SseView.svelte";
+  import SubscriptionView from "./lib/SubscriptionView.svelte";
+  import type {
+    ActiveTab,
+    AppSchema,
+    CustomHeader,
+    HistoryEntry,
+    LivenessResponse,
+    ReadyResponse,
+    StudioSession,
+  } from "./lib/types";
+  import Badge from "./lib/ui/Badge.svelte";
+  import Button from "./lib/ui/Button.svelte";
 
   let schema = $state<AppSchema | null>(null);
   let loadError = $state<string | null>(null);
-  let selectedAction = $state<string | null>(null);
-  let payloadText = $state("{\n  \n}");
+  let activeTab = $state<ActiveTab>({ kind: "health" });
+  let searchQuery = $state("");
+  let searchInputEl = $state<HTMLInputElement | null>(null);
+
+  let darkMode = $state(true);
+  let showAuthModal = $state(false);
   let authHeader = $state("");
-  let sending = $state(false);
-  let responseStatus = $state<number | null>(null);
-  let responseDurationMs = $state<number | null>(null);
-  let responseBody = $state<string | null>(null);
+  let customHeaders = $state<CustomHeader[]>([]);
+  let history = $state<HistoryEntry[]>([]);
+  let studioSession = $state<StudioSession>({ authenticated: false });
+  let roleInput = $state("admin");
+  let generatingToken = $state(false);
+  let tokenError = $state<string | null>(null);
 
-  let actionNames = $derived(schema ? Object.keys(schema.actions) : []);
-  let currentAction = $derived(
-    schema && selectedAction ? schema.actions[selectedAction] : null
-  );
+  let liveness = $state<LivenessResponse | null>(null);
+  let readiness = $state<ReadyResponse | null>(null);
 
-  function sampleFromSchema(input: AppSchema["actions"][string]["input"]): Record<string, unknown> {
-    const out: Record<string, unknown> = {};
-    const props = input?.properties ?? {};
-    for (const [key, prop] of Object.entries(props)) {
-      if (prop.default !== undefined) {
-        out[key] = prop.default;
-      } else if (prop.enum && prop.enum.length > 0) {
-        out[key] = prop.enum[0];
-      } else if (prop.type === "integer" || prop.type === "number") {
-        out[key] = prop.minimum ?? 1;
-      } else if (prop.type === "boolean") {
-        out[key] = false;
-      } else if (prop.type === "array") {
-        out[key] = [];
-      } else if (prop.type === "object") {
-        out[key] = {};
-      } else {
-        out[key] = "";
-      }
+  let knownRoles = $derived.by(() => {
+    if (!schema) return ["admin", "user"];
+    const set = new Set<string>();
+    for (const act of Object.values(schema.actions)) {
+      for (const r of act.roles) set.add(r);
     }
-    return out;
+    if (set.size === 0) {
+      set.add("admin");
+      set.add("user");
+    }
+    return Array.from(set);
+  });
+
+  let groupedActions = $derived.by(() => {
+    if (!schema) return [] as Array<[string, string[]]>;
+    const q = searchQuery.trim().toLowerCase();
+    const groups = new Map<string, string[]>();
+    for (const action of Object.keys(schema.actions)) {
+      if (q && !action.toLowerCase().includes(q)) continue;
+      const prefix = action.includes(".") ? action.split(".")[0] : "general";
+      const list = groups.get(prefix) ?? [];
+      list.push(action);
+      groups.set(prefix, list);
+    }
+    return Array.from(groups.entries());
+  });
+
+  let filteredSubscriptions = $derived.by(() => {
+    if (!schema) return [];
+    const q = searchQuery.trim().toLowerCase();
+    return schema.subscriptions.filter(
+      (s) =>
+        !q ||
+        s.topic.toLowerCase().includes(q) ||
+        s.broker.toLowerCase().includes(q) ||
+        s.broker_type.toLowerCase().includes(q)
+    );
+  });
+
+  let activeSubscription = $derived.by(() => {
+    if (!schema || activeTab.kind !== "subscription") return null;
+    const target = activeTab;
+    return (
+      schema.subscriptions.find(
+        (s) => s.broker === target.broker && s.topic === target.topic
+      ) ?? null
+    );
+  });
+
+  function toggleTheme() {
+    darkMode = !darkMode;
+    document.documentElement.classList.toggle("dark", darkMode);
+    localStorage.setItem("es_studio_theme", darkMode ? "dark" : "light");
   }
 
-  function selectAction(name: string) {
-    selectedAction = name;
-    responseStatus = null;
-    responseDurationMs = null;
-    responseBody = null;
-    if (schema && schema.actions[name]) {
-      payloadText = JSON.stringify(sampleFromSchema(schema.actions[name].input), null, 2);
-    }
+  function saveAuth(nextAuth: string) {
+    authHeader = nextAuth;
+    localStorage.setItem("es_studio_auth", nextAuth);
   }
 
-  async function sendRequest() {
-    if (!selectedAction) return;
-    sending = true;
-    responseBody = null;
-    const start = performance.now();
+  function saveCustomHeaders(next: CustomHeader[]) {
+    customHeaders = next;
+    localStorage.setItem("es_studio_headers", JSON.stringify(next));
+  }
+
+  async function refreshStudioSession() {
     try {
-      const parsed = payloadText.trim() ? JSON.parse(payloadText) : {};
-      const headers: Record<string, string> = { "Content-Type": "application/json" };
-      if (authHeader.trim()) {
-        headers["Authorization"] = authHeader.trim();
+      const res = await fetch("/studio/auth", { credentials: "same-origin" });
+      if (res.ok) {
+        studioSession = await res.json();
+        if (studioSession.user?.role) {
+          roleInput = studioSession.user.roles?.join(", ") || studioSession.user.role;
+        }
       }
-      const res = await fetch("/rpc", {
+    } catch {
+      // ignore outside StudioServer
+    }
+  }
+
+  async function generateStudioToken(explicitRole?: string) {
+    generatingToken = true;
+    tokenError = null;
+    const role = (explicitRole ?? roleInput).trim() || "user";
+    if (explicitRole) roleInput = explicitRole;
+    try {
+      const res = await fetch("/studio/auth", {
         method: "POST",
-        headers,
-        body: JSON.stringify({
-          id: Math.random().toString(36).slice(2, 10),
-          action: selectedAction,
-          data: parsed,
-        }),
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ role }),
       });
-      responseStatus = res.status;
-      responseDurationMs = Math.round(performance.now() - start);
-      const text = await res.text();
-      try {
-        responseBody = JSON.stringify(JSON.parse(text), null, 2);
-      } catch {
-        responseBody = text;
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        tokenError = data.error ?? `Failed (${res.status})`;
+        return;
       }
+      studioSession = {
+        authenticated: true,
+        mode: data.mode,
+        token: data.token,
+        user: data.user,
+      };
     } catch (err) {
-      responseStatus = 0;
-      responseDurationMs = Math.round(performance.now() - start);
-      responseBody = err instanceof Error ? err.message : String(err);
+      tokenError = err instanceof Error ? err.message : String(err);
     } finally {
-      sending = false;
+      generatingToken = false;
+    }
+  }
+
+  async function logoutStudioToken() {
+    try {
+      await fetch("/studio/auth/logout", { method: "POST", credentials: "same-origin" });
+    } catch {
+      // ignore
+    }
+    studioSession = { authenticated: false };
+  }
+
+  async function refreshHealth() {
+    try {
+      const [hRes, rRes] = await Promise.all([fetch("/health"), fetch("/ready")]);
+      if (hRes.ok) liveness = await hRes.json();
+      readiness = await rRes.json();
+    } catch {
+      // ignore
+    }
+  }
+
+  function handleKeydown(e: KeyboardEvent) {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      searchInputEl?.focus();
+    }
+    if (e.key === "Escape") {
+      showAuthModal = false;
     }
   }
 
   onMount(async () => {
+    const savedTheme = localStorage.getItem("es_studio_theme");
+    if (savedTheme === "light") {
+      darkMode = false;
+      document.documentElement.classList.remove("dark");
+    }
+    authHeader = localStorage.getItem("es_studio_auth") ?? "";
+    try {
+      const rawHeaders = localStorage.getItem("es_studio_headers");
+      if (rawHeaders) customHeaders = JSON.parse(rawHeaders);
+    } catch {
+      // ignore
+    }
+
     try {
       const res = await fetch("/schema");
       if (!res.ok) throw new Error(`Failed to load /schema (${res.status})`);
       const data: AppSchema = await res.json();
       schema = data;
-      const first = Object.keys(data.actions)[0];
-      if (first) selectAction(first);
+      const firstAction = Object.keys(data.actions)[0];
+      if (firstAction) {
+        activeTab = { kind: "action", name: firstAction };
+      } else if (data.subscriptions.length > 0) {
+        activeTab = {
+          kind: "subscription",
+          broker: data.subscriptions[0].broker,
+          topic: data.subscriptions[0].topic,
+        };
+      }
     } catch (err) {
       loadError = err instanceof Error ? err.message : String(err);
     }
+
+    await Promise.all([refreshHealth(), refreshStudioSession()]);
   });
 </script>
 
-<div class="min-h-screen flex flex-col bg-zinc-950 text-zinc-100">
-  <header class="h-14 border-b border-zinc-800 px-5 flex items-center justify-between">
-    <div class="flex items-center gap-3">
-      <span class="font-semibold tracking-tight text-white">EventStack</span>
-      <span class="text-xs px-2 py-0.5 rounded bg-zinc-800 text-zinc-400">Docs</span>
+<svelte:window onkeydown={handleKeydown} />
+
+<div class="min-h-screen flex flex-col bg-[var(--pm-bg)] text-[var(--pm-text)]">
+  <!-- Postman Topbar -->
+  <header class="h-12 border-b border-[var(--pm-border)] px-3.5 flex items-center justify-between gap-3 bg-[var(--pm-sidebar)] sticky top-0 z-20">
+    <div class="flex items-center gap-2">
+      <div class="w-6 h-6 rounded bg-[var(--pm-accent)] flex items-center justify-center text-white font-bold text-xs shadow-xs">
+        E
+      </div>
+      <span class="font-semibold tracking-tight text-sm text-[var(--pm-text)]">EventStack</span>
+      <Badge tone="accent" size="xs">Studio</Badge>
     </div>
-    <input
-      type="text"
-      bind:value={authHeader}
-      placeholder="Authorization (e.g. Bearer ...)"
-      class="w-72 text-xs px-3 py-1.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-200 placeholder:text-zinc-500 focus:outline-none focus:border-indigo-500"
-    />
+
+    <div class="flex-1 max-w-md">
+      <input
+        bind:this={searchInputEl}
+        type="text"
+        bind:value={searchQuery}
+        placeholder="Search collections, actions, topics... (Ctrl+K)"
+        class="w-full text-xs px-3 py-1.5 rounded bg-[var(--pm-input)] border border-[var(--pm-border)] text-[var(--pm-text)] placeholder:text-[var(--pm-muted)] focus:outline-none focus:border-[var(--pm-accent)]"
+      />
+    </div>
+
+    <div class="flex items-center gap-2">
+      <Button variant="secondary" size="xs" onclick={() => (activeTab = { kind: "health" })}>
+        <span
+          class="w-2 h-2 rounded-full {readiness?.status === 'ok'
+            ? 'bg-emerald-500'
+            : readiness?.status === 'error'
+              ? 'bg-rose-500'
+              : 'bg-zinc-400'}"
+        ></span>
+        <span class="font-mono">
+          {readiness?.status === "ok" ? "Ready" : readiness?.status === "error" ? "Degraded" : "Health"}
+        </span>
+      </Button>
+
+      <Button
+        variant={studioSession.authenticated || authHeader.trim() ? "secondary" : "primary"}
+        size="xs"
+        onclick={() => (showAuthModal = !showAuthModal)}
+      >
+        {#if studioSession.authenticated}
+          <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span class="font-mono">Role: {studioSession.user?.role ?? "token"}</span>
+        {:else if authHeader.trim()}
+          <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span>Auth: Custom</span>
+        {:else}
+          <span>Auth & Roles</span>
+        {/if}
+      </Button>
+
+      <Button variant="ghost" size="xs" onclick={toggleTheme} title="Toggle Theme">
+        {darkMode ? "Light" : "Dark"}
+      </Button>
+    </div>
   </header>
 
+  <!-- 1-Click Role Auth Drawer -->
+  {#if showAuthModal}
+    <div class="border-b border-[var(--pm-border)] bg-[var(--pm-surface)] px-5 py-4">
+      <div class="max-w-3xl space-y-3.5">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-[var(--pm-muted)]">
+            1-Click Studio Auth Token (stored in cookie)
+          </span>
+          <Button variant="ghost" size="xs" onclick={() => (showAuthModal = false)}>Close</Button>
+        </div>
+
+        <div class="rounded-md border border-[var(--pm-border)] p-3 bg-[var(--pm-bg)] space-y-2.5">
+          <div class="flex items-center gap-2 flex-wrap">
+            <input
+              type="text"
+              bind:value={roleInput}
+              placeholder="Role(s), e.g. admin or admin, moderator"
+              class="flex-1 min-w-48 px-3 py-1.5 rounded text-xs font-mono bg-[var(--pm-input)] border border-[var(--pm-border)] text-[var(--pm-text)] focus:outline-none focus:border-[var(--pm-accent)]"
+            />
+            <Button variant="primary" size="sm" disabled={generatingToken} onclick={() => generateStudioToken()}>
+              {generatingToken ? "Generating..." : "Generate Token"}
+            </Button>
+            {#if studioSession.authenticated}
+              <Button variant="danger" size="sm" onclick={logoutStudioToken}>Clear Cookie</Button>
+            {/if}
+          </div>
+
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="text-[11px] text-[var(--pm-muted)]">Quick roles:</span>
+            {#each knownRoles as role}
+              <button
+                type="button"
+                onclick={() => generateStudioToken(role)}
+                class="text-[11px] font-mono px-2 py-0.5 rounded border border-[var(--pm-border)] bg-[var(--pm-surface)] text-[var(--pm-text)] hover:border-[var(--pm-accent)] hover:text-[var(--pm-accent)] cursor-pointer transition"
+              >
+                {role}
+              </button>
+            {/each}
+          </div>
+
+          {#if tokenError}
+            <div class="text-xs font-mono text-rose-500">{tokenError}</div>
+          {/if}
+
+          {#if studioSession.authenticated && studioSession.token}
+            <div class="text-[11px] font-mono text-emerald-600 dark:text-emerald-400 break-all bg-emerald-500/10 px-2.5 py-1.5 rounded border border-emerald-500/25">
+              Active cookie ({studioSession.user?.roles?.join(", ") ?? studioSession.mode}): {studioSession.token.slice(0, 52)}...
+            </div>
+          {/if}
+        </div>
+
+        <div class="space-y-2 pt-2 border-t border-[var(--pm-border)]">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-[var(--pm-muted)]">
+            Manual Authorization & Custom Headers
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-mono text-[var(--pm-muted)] w-28 shrink-0">Authorization</span>
+            <input
+              type="text"
+              value={authHeader}
+              oninput={(e) => saveAuth(e.currentTarget.value)}
+              placeholder="Optional manual Bearer token"
+              class="flex-1 px-2.5 py-1.5 rounded text-xs font-mono bg-[var(--pm-input)] border border-[var(--pm-border)] text-[var(--pm-text)] focus:outline-none focus:border-[var(--pm-accent)]"
+            />
+            {#if authHeader}
+              <Button variant="danger" size="xs" onclick={() => saveAuth("")}>Clear</Button>
+            {/if}
+          </div>
+
+          {#each customHeaders as hdr, i}
+            <div class="flex items-center gap-2">
+              <input
+                type="text"
+                value={hdr.key}
+                oninput={(e) => {
+                  const next = [...customHeaders];
+                  next[i] = { ...next[i], key: e.currentTarget.value };
+                  saveCustomHeaders(next);
+                }}
+                placeholder="X-Tenant"
+                class="w-40 px-2.5 py-1 rounded text-xs font-mono bg-[var(--pm-input)] border border-[var(--pm-border)]"
+              />
+              <input
+                type="text"
+                value={hdr.value}
+                oninput={(e) => {
+                  const next = [...customHeaders];
+                  next[i] = { ...next[i], value: e.currentTarget.value };
+                  saveCustomHeaders(next);
+                }}
+                placeholder="value"
+                class="flex-1 px-2.5 py-1 rounded text-xs font-mono bg-[var(--pm-input)] border border-[var(--pm-border)]"
+              />
+              <Button
+                variant="danger"
+                size="xs"
+                onclick={() => saveCustomHeaders(customHeaders.filter((_, idx) => idx !== i))}
+              >
+                ×
+              </Button>
+            </div>
+          {/each}
+
+          <button
+            type="button"
+            onclick={() => saveCustomHeaders([...customHeaders, { key: "", value: "" }])}
+            class="text-xs text-[var(--pm-accent)] hover:underline cursor-pointer"
+          >
+            + Add custom header
+          </button>
+        </div>
+      </div>
+    </div>
+  {/if}
+
   {#if loadError}
-    <div class="p-8 text-red-400 text-sm">{loadError}</div>
+    <div class="p-8 text-rose-500 text-sm font-mono">{loadError}</div>
   {:else if !schema}
-    <div class="p-8 text-zinc-500 text-sm">Loading schema...</div>
+    <div class="p-8 text-[var(--pm-muted)] text-sm">Loading EventStack schema...</div>
   {:else}
     <div class="flex-1 flex min-h-0">
-      <aside class="w-64 border-r border-zinc-800 p-4 overflow-y-auto space-y-6">
-        <div>
-          <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 mb-2">
-            RPC Actions ({actionNames.length})
+      <!-- Postman Collections Sidebar -->
+      <aside class="w-72 shrink-0 border-r border-[var(--pm-border)] p-3 overflow-y-auto space-y-5 bg-[var(--pm-sidebar)]">
+        <div class="space-y-2.5">
+          <div class="px-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--pm-muted)]">
+            RPC Collections ({Object.keys(schema.actions).length})
           </div>
-          <ul class="space-y-1">
-            {#each actionNames as name}
-              <li>
-                <button
-                  type="button"
-                  onclick={() => selectAction(name)}
-                  class="w-full text-left px-2.5 py-1.5 rounded text-sm font-mono transition {selectedAction === name
-                    ? 'bg-indigo-500/20 text-indigo-300'
-                    : 'text-zinc-300 hover:bg-zinc-900'}"
-                >
-                  {name}
-                </button>
-              </li>
+          {#if groupedActions.length === 0}
+            <div class="text-xs text-[var(--pm-muted)] px-2">No matching actions</div>
+          {:else}
+            {#each groupedActions as [group, actions]}
+              <div class="space-y-0.5">
+                <div class="px-1.5 py-1 text-[11px] font-mono font-semibold text-[var(--pm-muted)] flex items-center gap-1.5">
+                  <span class="text-[var(--pm-accent)]">▸</span>
+                  <span>{group}</span>
+                </div>
+                {#each actions as name}
+                  <button
+                    type="button"
+                    onclick={() => (activeTab = { kind: "action", name })}
+                    class="w-full text-left px-2 py-1.5 rounded-r border-l-2 transition flex items-center justify-between gap-1.5 cursor-pointer {activeTab.kind === 'action' && activeTab.name === name
+                      ? 'border-[var(--pm-accent)] bg-[var(--pm-elevated)] text-[var(--pm-text)] font-medium'
+                      : 'border-transparent text-[var(--pm-muted)] hover:bg-[var(--pm-elevated)]/60 hover:text-[var(--pm-text)]'}"
+                  >
+                    <span class="font-mono text-xs truncate">{name}</span>
+                    <div class="flex items-center gap-1 shrink-0">
+                      {#if schema.actions[name].public}
+                        <Badge tone="success">PUB</Badge>
+                      {:else if schema.actions[name].guards.length > 0 || schema.actions[name].roles.length > 0}
+                        <Badge tone="warning">GRD</Badge>
+                      {:else}
+                        <Badge tone="neutral">OPEN</Badge>
+                      {/if}
+                      {#if schema.actions[name].protocols[0]}
+                        <ProtocolBadge protocol={schema.actions[name].protocols[0]} />
+                      {/if}
+                    </div>
+                  </button>
+                {/each}
+              </div>
             {/each}
-          </ul>
+          {/if}
         </div>
 
         {#if schema.subscriptions.length > 0}
-          <div>
-            <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 mb-2">
-              Subscriptions ({schema.subscriptions.length})
+          <div class="space-y-1.5">
+            <div class="px-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--pm-muted)]">
+              Broker Subscriptions ({schema.subscriptions.length})
             </div>
-            <ul class="space-y-1">
-              {#each schema.subscriptions as sub}
-                <li class="px-2.5 py-1.5 text-xs font-mono text-zinc-400">
-                  {sub.topic}
-                  <span class="text-zinc-600">({sub.broker_type})</span>
-                </li>
-              {/each}
-            </ul>
+            {#each filteredSubscriptions as sub}
+              <button
+                type="button"
+                onclick={() =>
+                  (activeTab = { kind: "subscription", broker: sub.broker, topic: sub.topic })}
+                class="w-full text-left px-2 py-1.5 rounded-r border-l-2 transition flex items-center justify-between gap-1.5 cursor-pointer {activeTab.kind === 'subscription' && activeTab.broker === sub.broker && activeTab.topic === sub.topic
+                  ? 'border-[var(--pm-accent)] bg-[var(--pm-elevated)] text-[var(--pm-text)] font-medium'
+                  : 'border-transparent text-[var(--pm-muted)] hover:bg-[var(--pm-elevated)]/60 hover:text-[var(--pm-text)]'}"
+              >
+                <span class="font-mono text-xs truncate">{sub.topic}</span>
+                <ProtocolBadge protocol={sub.broker_type} />
+              </button>
+            {/each}
           </div>
         {/if}
+
+        <div class="space-y-1 pt-3 border-t border-[var(--pm-border)]">
+          <div class="px-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--pm-muted)] mb-1">
+            Platform
+          </div>
+          <button
+            type="button"
+            onclick={() => (activeTab = { kind: "sse" })}
+            class="w-full text-left px-2 py-1.5 rounded-r border-l-2 transition flex items-center justify-between text-xs cursor-pointer {activeTab.kind === 'sse'
+              ? 'border-[var(--pm-accent)] bg-[var(--pm-elevated)] text-[var(--pm-text)] font-medium'
+              : 'border-transparent text-[var(--pm-muted)] hover:bg-[var(--pm-elevated)]/60 hover:text-[var(--pm-text)]'}"
+          >
+            <span>Live Events</span>
+            <ProtocolBadge protocol="SSE" />
+          </button>
+          <button
+            type="button"
+            onclick={() => (activeTab = { kind: "health" })}
+            class="w-full text-left px-2 py-1.5 rounded-r border-l-2 transition flex items-center justify-between text-xs cursor-pointer {activeTab.kind === 'health'
+              ? 'border-[var(--pm-accent)] bg-[var(--pm-elevated)] text-[var(--pm-text)] font-medium'
+              : 'border-transparent text-[var(--pm-muted)] hover:bg-[var(--pm-elevated)]/60 hover:text-[var(--pm-text)]'}"
+          >
+            <span>Health & Transports</span>
+            <span class="font-mono text-[10px] text-[var(--pm-muted)] tabular-nums">
+              {Object.keys(schema.transports).length}
+            </span>
+          </button>
+        </div>
       </aside>
 
-      <main class="flex-1 p-6 overflow-y-auto">
-        {#if currentAction && selectedAction}
-          <div class="max-w-3xl space-y-6">
-            <div>
-              <div class="flex items-center gap-2 flex-wrap">
-                <h1 class="text-xl font-mono font-semibold text-white">{selectedAction}</h1>
-                {#if currentAction.public}
-                  <span class="text-[11px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300">PUBLIC</span>
-                {/if}
-                {#each currentAction.roles as role}
-                  <span class="text-[11px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-300">role:{role}</span>
-                {/each}
-                {#each currentAction.guards as guard}
-                  <span class="text-[11px] px-2 py-0.5 rounded bg-zinc-800 text-zinc-300">{guard}</span>
-                {/each}
-              </div>
-              {#if currentAction.description}
-                <p class="text-sm text-zinc-400 mt-2">{currentAction.description}</p>
-              {/if}
-            </div>
-
-            <div class="space-y-2">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-semibold uppercase tracking-wider text-zinc-500">Payload (JSON)</span>
-                <button
-                  type="button"
-                  onclick={sendRequest}
-                  disabled={sending}
-                  class="px-4 py-1.5 rounded text-xs font-medium bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white cursor-pointer"
-                >
-                  {sending ? "Sending..." : "Send"}
-                </button>
-              </div>
-              <textarea
-                bind:value={payloadText}
-                rows="8"
-                spellcheck="false"
-                class="w-full p-3 rounded bg-zinc-900 border border-zinc-800 font-mono text-xs text-zinc-100 focus:outline-none focus:border-indigo-500"
-              ></textarea>
-            </div>
-
-            {#if responseBody !== null}
-              <div class="space-y-2">
-                <div class="flex items-center gap-3 text-xs">
-                  <span class="font-semibold uppercase tracking-wider text-zinc-500">Response</span>
-                  {#if responseStatus !== null}
-                    <span
-                      class="px-2 py-0.5 rounded font-mono {responseStatus >= 200 && responseStatus < 300
-                        ? 'bg-emerald-500/15 text-emerald-300'
-                        : 'bg-red-500/15 text-red-300'}"
-                    >
-                      {responseStatus}
-                    </span>
-                  {/if}
-                  {#if responseDurationMs !== null}
-                    <span class="text-zinc-500 font-mono">{responseDurationMs}ms</span>
-                  {/if}
-                </div>
-                <pre class="p-3 rounded bg-zinc-900 border border-zinc-800 font-mono text-xs text-zinc-200 overflow-x-auto">{responseBody}</pre>
-              </div>
-            {/if}
-          </div>
+      <!-- Main Postman Workbench -->
+      <main class="flex-1 p-5 overflow-y-auto">
+        {#if activeTab.kind === "action" && schema.actions[activeTab.name]}
+          <ActionView
+            actionName={activeTab.name}
+            action={schema.actions[activeTab.name]}
+            {authHeader}
+            {customHeaders}
+            {studioSession}
+            {history}
+            onRecordHistory={(entry) => (history = [entry, ...history.slice(0, 49)])}
+            onApplyToken={saveAuth}
+            onOpenAuth={() => (showAuthModal = true)}
+          />
+        {:else if activeTab.kind === "subscription" && activeSubscription}
+          <SubscriptionView subscription={activeSubscription} />
+        {:else if activeTab.kind === "sse"}
+          <SseView {authHeader} />
         {:else}
-          <div class="text-zinc-500 text-sm">Select an action from the sidebar.</div>
+          <HealthTransportsView
+            {liveness}
+            {readiness}
+            transports={schema.transports}
+            onRefreshHealth={refreshHealth}
+          />
         {/if}
       </main>
     </div>

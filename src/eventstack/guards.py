@@ -242,11 +242,14 @@ class GuardRegistry:
         *,
         container: Container | None = None,
         is_public: bool = False,
+        roles_only: bool = False,
     ) -> None:
         chain = guards if is_public else (*self._global_guards, *guards)
         roles_checked = False
         for entry in chain:
             instance = self._resolve_guard(entry, container)
+            if roles_only and not isinstance(instance, RolesGuard):
+                continue
             if isinstance(instance, RolesGuard):
                 roles_checked = True
             allowed = instance.can_activate(ctx)

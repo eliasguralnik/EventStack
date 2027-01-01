@@ -30,7 +30,7 @@ def _package_version() -> str:
     try:
         return importlib.metadata.version("eventstack")
     except importlib.metadata.PackageNotFoundError:
-        return "0.8.1"
+        return "0.8.2"
 
 
 def _banner_allowed(config_logging: Any) -> bool:

@@ -28,6 +28,7 @@ export interface ActionSchema {
   roles: string[];
   middleware: string[];
   transport: string | null;
+  protocols: string[];
   input: JsonSchema;
   output: JsonSchema | null;
 }
@@ -61,12 +62,52 @@ export interface AppSchema {
   transports: Record<string, TransportSummary>;
 }
 
-export interface RpcResponse {
-  id: string;
-  success: boolean;
-  data: unknown;
-  error: string | null;
-  status: number | null;
-  code: string | null;
-  details: unknown;
+export interface HealthCheckEntry {
+  status: "up" | "down";
+  latency_ms: number;
+  error?: string;
 }
+
+export interface ReadyResponse {
+  status: "ok" | "error";
+  reason?: string;
+  checks: Record<string, HealthCheckEntry>;
+}
+
+export interface LivenessResponse {
+  status: string;
+  uptime_s: number;
+}
+
+export interface HistoryEntry {
+  id: string;
+  action: string;
+  payload: string;
+  status: number;
+  durationMs: number;
+  response: string;
+  timestamp: string;
+}
+
+export interface CustomHeader {
+  key: string;
+  value: string;
+}
+
+export interface StudioSession {
+  authenticated: boolean;
+  mode?: "studio" | "app_token";
+  token?: string;
+  user?: {
+    id: string;
+    name: string;
+    role: string;
+    roles: string[];
+  } | null;
+}
+
+export type ActiveTab =
+  | { kind: "action"; name: string }
+  | { kind: "subscription"; broker: string; topic: string }
+  | { kind: "sse" }
+  | { kind: "health" };

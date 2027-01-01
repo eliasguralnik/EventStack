@@ -9,6 +9,7 @@ from pathlib import Path
 
 import eventstack
 from eventstack.cli import main
+from eventstack.cli.templates import eventstack_dependency_spec
 
 
 class CliTests(unittest.TestCase):
@@ -71,7 +72,12 @@ assert run_tests('tests') == 0
     def test_protocol_selection(self, run):
         main(["init"])
         main(["add", "mqtt", "ws", "mqtt"])
-        run.assert_called_with(["uv", "add", "eventstack[mqtt,websocket]>=0.5.1,<0.6"], cwd=Path.cwd(), check=True)
+        expected_range = eventstack_dependency_spec().removeprefix("eventstack")
+        run.assert_called_with(
+            ["uv", "add", f"eventstack[mqtt,websocket]{expected_range}"],
+            cwd=Path.cwd(),
+            check=True,
+        )
         config = Path("config.py")
         main(["add", "mqtt"])
         self.assertEqual(config.read_text().count("es.MQTT()"), 1)

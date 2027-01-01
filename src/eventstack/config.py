@@ -16,6 +16,14 @@ class Studio(EnvironmentSettings):
 
     host: Host = "127.0.0.1"
     port: Port = 4200
+    token_factory: Any = None
+
+    @field_validator("token_factory", mode="before")
+    @classmethod
+    def validate_token_factory(cls, value: Any) -> Any:
+        if value is not None and not callable(value):
+            raise ValueError("Studio token_factory must be callable")
+        return value
 
 
 class Settings(BaseModel):

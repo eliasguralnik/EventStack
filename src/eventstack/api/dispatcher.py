@@ -69,6 +69,8 @@ class Dispatcher:
         headers: Mapping[str, Any] | None = None,
         timeout: float | None = None,
         state: Mapping[str, Any] | None = None,
+        user: Any = None,
+        roles_only: bool = False,
     ) -> ApiResponse:
         handler = self.router.resolve(
             request.action,
@@ -102,6 +104,7 @@ class Dispatcher:
             transport=transport_label,
             headers=Headers(merged_headers),
             data=request.data,
+            user=user,
             roles=route_roles,
             state=dict(state) if state else {},
         )
@@ -112,6 +115,7 @@ class Dispatcher:
                 ctx,
                 container=self.container,
                 is_public=is_public,
+                roles_only=roles_only,
             )
             validated_kwargs = validate_endpoint_input(
                 handler,
