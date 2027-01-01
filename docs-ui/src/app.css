@@ -3,6 +3,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
+  color-scheme: light;
   --pm-bg: #ffffff;
   --pm-sidebar: #f7f7f7;
   --pm-surface: #ffffff;
@@ -18,6 +19,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   --pm-bg: #1c1c1c;
   --pm-sidebar: #212121;
   --pm-surface: #212121;
@@ -30,6 +32,17 @@
   --pm-accent: #ff6c37;
   --pm-accent-hover: #ff7f50;
   --pm-accent-soft: rgba(255, 108, 55, 0.16);
+}
+
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
 }
 
 body {

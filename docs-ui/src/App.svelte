@@ -270,116 +270,136 @@
     </div>
   </header>
 
-  <!-- 1-Click Role Auth Drawer -->
+  <!-- 1-Click Role Auth Modal Popup -->
   {#if showAuthModal}
-    <div class="border-b border-[var(--pm-border)] bg-[var(--pm-surface)] px-5 py-4">
-      <div class="max-w-3xl space-y-3.5">
-        <div class="flex items-center justify-between">
-          <span class="text-[11px] font-semibold uppercase tracking-wider text-[var(--pm-muted)]">
-            1-Click Studio Auth Token (stored in cookie)
-          </span>
-          <Button variant="ghost" size="xs" onclick={() => (showAuthModal = false)}>Close</Button>
-        </div>
-
-        <div class="rounded-md border border-[var(--pm-border)] p-3 bg-[var(--pm-bg)] space-y-2.5">
-          <div class="flex items-center gap-2 flex-wrap">
-            <input
-              type="text"
-              bind:value={roleInput}
-              placeholder="Role(s), e.g. admin or admin, moderator"
-              class="flex-1 min-w-48 px-3 py-1.5 rounded text-xs font-mono bg-[var(--pm-input)] border border-[var(--pm-border)] text-[var(--pm-text)] focus:outline-none focus:border-[var(--pm-accent)]"
-            />
-            <Button variant="primary" size="sm" disabled={generatingToken} onclick={() => generateStudioToken()}>
-              {generatingToken ? "Generating..." : "Generate Token"}
-            </Button>
-            {#if studioSession.authenticated}
-              <Button variant="danger" size="sm" onclick={logoutStudioToken}>Clear Cookie</Button>
-            {/if}
-          </div>
-
-          <div class="flex items-center gap-1.5 flex-wrap">
-            <span class="text-[11px] text-[var(--pm-muted)]">Quick roles:</span>
-            {#each knownRoles as role}
-              <button
-                type="button"
-                onclick={() => generateStudioToken(role)}
-                class="text-[11px] font-mono px-2 py-0.5 rounded border border-[var(--pm-border)] bg-[var(--pm-surface)] text-[var(--pm-text)] hover:border-[var(--pm-accent)] hover:text-[var(--pm-accent)] cursor-pointer transition"
-              >
-                {role}
-              </button>
-            {/each}
-          </div>
-
-          {#if tokenError}
-            <div class="text-xs font-mono text-rose-500">{tokenError}</div>
-          {/if}
-
-          {#if studioSession.authenticated && studioSession.token}
-            <div class="text-[11px] font-mono text-emerald-600 dark:text-emerald-400 break-all bg-emerald-500/10 px-2.5 py-1.5 rounded border border-emerald-500/25">
-              Active cookie ({studioSession.user?.roles?.join(", ") ?? studioSession.mode}): {studioSession.token.slice(0, 52)}...
-            </div>
-          {/if}
-        </div>
-
-        <div class="space-y-2 pt-2 border-t border-[var(--pm-border)]">
-          <div class="text-[11px] font-semibold uppercase tracking-wider text-[var(--pm-muted)]">
-            Manual Authorization & Custom Headers
-          </div>
+    <div
+      class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-[2px] p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Auth and Roles"
+      tabindex="-1"
+      onclick={(e) => {
+        if (e.target === e.currentTarget) showAuthModal = false;
+      }}
+      onkeydown={(e) => {
+        if (e.key === "Escape") showAuthModal = false;
+      }}
+    >
+      <div class="w-full max-w-xl rounded-lg border border-[var(--pm-border-strong)] bg-[var(--pm-surface)] shadow-2xl overflow-hidden">
+        <div class="px-4 py-3 border-b border-[var(--pm-border)] bg-[var(--pm-elevated)]/70 flex items-center justify-between">
           <div class="flex items-center gap-2">
-            <span class="text-xs font-mono text-[var(--pm-muted)] w-28 shrink-0">Authorization</span>
-            <input
-              type="text"
-              value={authHeader}
-              oninput={(e) => saveAuth(e.currentTarget.value)}
-              placeholder="Optional manual Bearer token"
-              class="flex-1 px-2.5 py-1.5 rounded text-xs font-mono bg-[var(--pm-input)] border border-[var(--pm-border)] text-[var(--pm-text)] focus:outline-none focus:border-[var(--pm-accent)]"
-            />
-            {#if authHeader}
-              <Button variant="danger" size="xs" onclick={() => saveAuth("")}>Clear</Button>
+            <span class="text-xs font-semibold uppercase tracking-wider text-[var(--pm-text)]">
+              Auth & Role Token
+            </span>
+            <Badge tone="accent" size="xs">Cookie</Badge>
+          </div>
+          <Button variant="ghost" size="xs" onclick={() => (showAuthModal = false)}>✕</Button>
+        </div>
+
+        <div class="p-4 space-y-4 max-h-[80vh] overflow-y-auto">
+          <div class="rounded-md border border-[var(--pm-border)] p-3 bg-[var(--pm-bg)] space-y-2.5">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-[var(--pm-muted)]">
+              1-Click Studio Token
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <input
+                type="text"
+                bind:value={roleInput}
+                placeholder="Role(s), e.g. admin or admin, moderator"
+                class="flex-1 min-w-44 px-3 py-1.5 rounded text-xs font-mono bg-[var(--pm-input)] border border-[var(--pm-border)] text-[var(--pm-text)] focus:outline-none focus:border-[var(--pm-accent)]"
+              />
+              <Button variant="primary" size="sm" disabled={generatingToken} onclick={() => generateStudioToken()}>
+                {generatingToken ? "Generating..." : "Generate Token"}
+              </Button>
+              {#if studioSession.authenticated}
+                <Button variant="danger" size="sm" onclick={logoutStudioToken}>Clear</Button>
+              {/if}
+            </div>
+
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="text-[11px] text-[var(--pm-muted)]">Quick roles:</span>
+              {#each knownRoles as role}
+                <button
+                  type="button"
+                  onclick={() => generateStudioToken(role)}
+                  class="text-[11px] font-mono px-2 py-0.5 rounded border border-[var(--pm-border)] bg-[var(--pm-surface)] text-[var(--pm-text)] hover:border-[var(--pm-accent)] hover:text-[var(--pm-accent)] cursor-pointer transition"
+                >
+                  {role}
+                </button>
+              {/each}
+            </div>
+
+            {#if tokenError}
+              <div class="text-xs font-mono text-rose-500">{tokenError}</div>
+            {/if}
+
+            {#if studioSession.authenticated && studioSession.token}
+              <div class="text-[11px] font-mono text-emerald-600 dark:text-emerald-400 break-all bg-emerald-500/10 px-2.5 py-1.5 rounded border border-emerald-500/25">
+                Active cookie ({studioSession.user?.roles?.join(", ") ?? studioSession.mode}): {studioSession.token.slice(0, 52)}...
+              </div>
             {/if}
           </div>
 
-          {#each customHeaders as hdr, i}
-            <div class="flex items-center gap-2">
-              <input
-                type="text"
-                value={hdr.key}
-                oninput={(e) => {
-                  const next = [...customHeaders];
-                  next[i] = { ...next[i], key: e.currentTarget.value };
-                  saveCustomHeaders(next);
-                }}
-                placeholder="X-Tenant"
-                class="w-40 px-2.5 py-1 rounded text-xs font-mono bg-[var(--pm-input)] border border-[var(--pm-border)]"
-              />
-              <input
-                type="text"
-                value={hdr.value}
-                oninput={(e) => {
-                  const next = [...customHeaders];
-                  next[i] = { ...next[i], value: e.currentTarget.value };
-                  saveCustomHeaders(next);
-                }}
-                placeholder="value"
-                class="flex-1 px-2.5 py-1 rounded text-xs font-mono bg-[var(--pm-input)] border border-[var(--pm-border)]"
-              />
-              <Button
-                variant="danger"
-                size="xs"
-                onclick={() => saveCustomHeaders(customHeaders.filter((_, idx) => idx !== i))}
-              >
-                ×
-              </Button>
+          <div class="space-y-2 pt-2 border-t border-[var(--pm-border)]">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-[var(--pm-muted)]">
+              Manual Authorization & Custom Headers
             </div>
-          {/each}
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-mono text-[var(--pm-muted)] w-24 shrink-0">Authorization</span>
+              <input
+                type="text"
+                value={authHeader}
+                oninput={(e) => saveAuth(e.currentTarget.value)}
+                placeholder="Optional manual Bearer token"
+                class="flex-1 px-2.5 py-1.5 rounded text-xs font-mono bg-[var(--pm-input)] border border-[var(--pm-border)] text-[var(--pm-text)] focus:outline-none focus:border-[var(--pm-accent)]"
+              />
+              {#if authHeader}
+                <Button variant="danger" size="xs" onclick={() => saveAuth("")}>Clear</Button>
+              {/if}
+            </div>
 
-          <button
-            type="button"
-            onclick={() => saveCustomHeaders([...customHeaders, { key: "", value: "" }])}
-            class="text-xs text-[var(--pm-accent)] hover:underline cursor-pointer"
-          >
-            + Add custom header
-          </button>
+            {#each customHeaders as hdr, i}
+              <div class="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={hdr.key}
+                  oninput={(e) => {
+                    const next = [...customHeaders];
+                    next[i] = { ...next[i], key: e.currentTarget.value };
+                    saveCustomHeaders(next);
+                  }}
+                  placeholder="X-Tenant"
+                  class="w-36 px-2.5 py-1 rounded text-xs font-mono bg-[var(--pm-input)] border border-[var(--pm-border)]"
+                />
+                <input
+                  type="text"
+                  value={hdr.value}
+                  oninput={(e) => {
+                    const next = [...customHeaders];
+                    next[i] = { ...next[i], value: e.currentTarget.value };
+                    saveCustomHeaders(next);
+                  }}
+                  placeholder="value"
+                  class="flex-1 px-2.5 py-1 rounded text-xs font-mono bg-[var(--pm-input)] border border-[var(--pm-border)]"
+                />
+                <Button
+                  variant="danger"
+                  size="xs"
+                  onclick={() => saveCustomHeaders(customHeaders.filter((_, idx) => idx !== i))}
+                >
+                  ×
+                </Button>
+              </div>
+            {/each}
+
+            <button
+              type="button"
+              onclick={() => saveCustomHeaders([...customHeaders, { key: "", value: "" }])}
+              class="text-xs text-[var(--pm-accent)] hover:underline cursor-pointer"
+            >
+              + Add custom header
+            </button>
+          </div>
         </div>
       </div>
     </div>
