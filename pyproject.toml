@@ -1,6 +1,6 @@
 [project]
 name = "eventstack"
-version = "0.9.0"
+version = "1.0.0"
 description = "NestJS-inspired modular async Python framework for RPC, HTTP/SSE, WebSocket, gRPC, and event-driven messaging (MQTT, Kafka, RabbitMQ, Redis, NATS) with DI, Guards, DTOs, Rate Limiting, Cron, Metrics, and Studio UI."
 readme = "README.md"
 license = "MIT"
@@ -53,6 +53,7 @@ dependencies = [
 
 [project.urls]
 Homepage = "https://github.com/eliasguralnik/EventStack"
+Documentation = "https://eliasguralnik.github.io/EventStack/"
 Repository = "https://github.com/eliasguralnik/EventStack"
 Issues = "https://github.com/eliasguralnik/EventStack/issues"
 Changelog = "https://github.com/eliasguralnik/EventStack/blob/main/CHANGELOG.md"

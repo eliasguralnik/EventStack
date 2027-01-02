@@ -1,3 +1,9 @@
+## EventStack 1.0.0
+
+- First stable release of EventStack.
+- Refreshed `README.md` with project banner, quickstart, concise feature overview, CLI reference, and documentation links.
+- Added `Documentation` URL to PyPI project metadata.
+
 ## EventStack 0.9.0
 
 - Added rate limiting via `@Throttle(limit, window=60.0, *, key=..., message=...)`, `@Throttle(False)` opt-out, global `EventStackConfig(throttle=ThrottleConfig(...))`, DI-swappable `ThrottleStore` / `MemoryThrottleStore`, and standard `X-RateLimit-Limit`, `X-RateLimit-Remaining`, and `Retry-After` response headers.
