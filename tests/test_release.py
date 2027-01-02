@@ -1,20 +1,27 @@
 import unittest
-from contextlib import redirect_stdout
-from io import StringIO
 from pathlib import Path
 
 from eventstack import Container
 from eventstack.api import ApiRequest, ApiRouter, Dispatcher
+from eventstack.testing import TestStack
 
 
 class ReleaseTests(unittest.IsolatedAsyncioTestCase):
-    def test_readme_example(self):
-        readme = (Path(__file__).resolve().parents[1] / "README.md").read_text()
+    async def test_readme_example(self):
+        readme = (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")
         example = readme.split("```python\n", 1)[1].split("```", 1)[0]
-        output = StringIO()
-        with redirect_stdout(output):
-            exec(example, {})
-        self.assertEqual(output.getvalue().strip(), "Hello, Ada!")
+        namespace: dict = {}
+        exec(example, namespace)
+        async with TestStack(namespace["AppModule"]) as stack:
+            response = await stack.call(
+                "users.create",
+                {"name": "Ada", "email": "ada@example.com"},
+            )
+            self.assertTrue(response.success)
+            self.assertEqual(
+                response.data,
+                {"id": "u_1", "name": "Ada", "email": "ada@example.com"},
+            )
 
     def test_missing_provider(self):
         with self.assertRaisesRegex(ValueError, "not registered"):
