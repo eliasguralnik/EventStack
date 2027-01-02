@@ -1,0 +1,16 @@
+{
+  "name": "eventstack-docs",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Official EventStack v1.0.0 Documentation Website",
+  "scripts": {
+    "docs:dev": "vitepress dev .",
+    "docs:build": "vitepress build .",
+    "docs:preview": "vitepress preview ."
+  },
+  "devDependencies": {
+    "vitepress": "^1.6.3",
+    "vue": "^3.5.13"
+  }
+}

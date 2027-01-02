@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <!-- Bottom isometric layer -->
+  <path d="M16 29.2L3.2 21.8L6.7 19.8L16 25.2L25.3 19.8L28.8 21.8L16 29.2Z" fill="#52525B"/>
+  <!-- Middle isometric layer -->
+  <path d="M16 23.6L3.2 16.2L6.7 14.2L16 19.6L25.3 14.2L28.8 16.2L16 23.6Z" fill="#71717A"/>
+  <!-- Top isometric accent diamond -->
+  <path d="M16 2.8L28.8 10.2L16 17.6L3.2 10.2L16 2.8Z" fill="#FF6C37"/>
+  <path d="M16 2.8L28.8 10.2L16 17.6L3.2 10.2L16 2.8Z" stroke="#FF8559" stroke-opacity="0.35" stroke-width="0.6"/>
+</svg>

@@ -6,3 +6,6 @@ dist/
 .uv-cache/
 docs-ui/node_modules/
 docs-ui/dist/
+docs/node_modules/
+docs/.vitepress/dist/
+docs/.vitepress/cache/

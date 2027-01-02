@@ -1,0 +1,660 @@
+/* ==========================================================================
+   EventStack Documentation Theme — Modeled on Medusa UI (@medusajs/ui)
+   Monochrome Zinc surfaces, crisp 1px borders, elevation shadows,
+   Inter + Roboto Mono typography, and subtle #FF6C37 EventStack accent.
+   ========================================================================== */
+
+:root {
+  /* Medusa Light Mode Surface & Foreground Tokens */
+  --medusa-bg-base: #ffffff;
+  --medusa-bg-subtle: #fafafa;
+  --medusa-bg-component: #fafafa;
+  --medusa-bg-field: #fafafa;
+  --medusa-bg-hover: #f4f4f5;
+  --medusa-bg-pressed: #e4e4e7;
+
+  --medusa-fg-base: #18181b;
+  --medusa-fg-subtle: #52525b;
+  --medusa-fg-muted: #71717a;
+  --medusa-fg-disabled: #a1a1aa;
+
+  --medusa-border-base: #e4e4e7;
+  --medusa-border-strong: #d4d4d8;
+
+  /* Medusa Card & Control Elevation Shadows (Light) */
+  --medusa-elevation-card-rest:
+    0px 0px 0px 1px rgba(0, 0, 0, 0.08),
+    0px 1px 2px -1px rgba(0, 0, 0, 0.08),
+    0px 2px 4px 0px rgba(0, 0, 0, 0.04);
+  --medusa-elevation-card-hover:
+    0px 0px 0px 1px rgba(0, 0, 0, 0.12),
+    0px 1px 2px -1px rgba(0, 0, 0, 0.08),
+    0px 4px 10px 0px rgba(0, 0, 0, 0.08);
+  --medusa-button-neutral:
+    0px 1px 2px 0px rgba(0, 0, 0, 0.08),
+    0px 0px 0px 1px rgba(0, 0, 0, 0.08);
+
+  /* EventStack Brand Accent (used sparingly) */
+  --es-brand: #ff6c37;
+  --es-brand-hover: #ea580c;
+  --es-brand-soft: rgba(255, 108, 55, 0.1);
+  --es-brand-border: rgba(255, 108, 55, 0.28);
+
+  /* Semantic Tag Tokens (Medusa UI) */
+  --medusa-tag-neutral-bg: #f4f4f5;
+  --medusa-tag-neutral-border: #e4e4e7;
+  --medusa-tag-neutral-text: #52525b;
+
+  --medusa-tag-orange-bg: #ffedd5;
+  --medusa-tag-orange-border: #fed7aa;
+  --medusa-tag-orange-text: #9a3412;
+
+  --medusa-tag-blue-bg: #dbeafe;
+  --medusa-tag-blue-border: #bfdbfe;
+  --medusa-tag-blue-text: #1e40af;
+
+  --medusa-tag-green-bg: #d1fae5;
+  --medusa-tag-green-border: #a7f3d0;
+  --medusa-tag-green-text: #065f46;
+
+  --medusa-tag-purple-bg: #ede9fe;
+  --medusa-tag-purple-border: #ddd6fe;
+  --medusa-tag-purple-text: #5b21b6;
+
+  /* Typography */
+  --vp-font-family-base: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --vp-font-family-mono: 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* VitePress Variable Mappings -> Medusa UI */
+  --vp-c-bg: var(--medusa-bg-base);
+  --vp-c-bg-alt: var(--medusa-bg-subtle);
+  --vp-c-bg-elv: #ffffff;
+  --vp-c-bg-soft: var(--medusa-bg-hover);
+
+  --vp-c-border: var(--medusa-border-base);
+  --vp-c-divider: var(--medusa-border-base);
+  --vp-c-gutter: var(--medusa-border-base);
+
+  --vp-c-text-1: var(--medusa-fg-base);
+  --vp-c-text-2: var(--medusa-fg-subtle);
+  --vp-c-text-3: var(--medusa-fg-muted);
+
+  --vp-c-brand-1: #e05622;
+  --vp-c-brand-2: #ff6c37;
+  --vp-c-brand-3: #ff6c37;
+  --vp-c-brand-soft: var(--es-brand-soft);
+
+  --vp-code-block-bg: #fafafa;
+  --vp-code-tab-bg: #f4f4f5;
+  --vp-code-tab-active-bar-color: var(--es-brand);
+  --vp-code-copy-code-bg: #ffffff;
+  --vp-code-copy-code-hover-bg: #f4f4f5;
+  --vp-code-copy-code-border-color: var(--medusa-border-base);
+  --vp-code-line-highlight-color: rgba(255, 108, 55, 0.08);
+
+  /* Layout sizing */
+  --vp-layout-max-width: 1480px;
+  --vp-sidebar-width: 268px;
+  --vp-nav-height: 56px;
+}
+
+.dark {
+  /* Medusa Dark Mode Surface & Foreground Tokens (exact @medusajs/ui values) */
+  --medusa-bg-base: #212124;
+  --medusa-bg-subtle: #18181b;
+  --medusa-bg-component: #27272a;
+  --medusa-bg-field: rgba(255, 255, 255, 0.04);
+  --medusa-bg-hover: #27272a;
+  --medusa-bg-pressed: #3f3f46;
+
+  --medusa-fg-base: #f4f4f5;
+  --medusa-fg-subtle: #a1a1aa;
+  --medusa-fg-muted: #71717a;
+  --medusa-fg-disabled: #52525b;
+
+  --medusa-border-base: rgba(255, 255, 255, 0.08);
+  --medusa-border-strong: rgba(255, 255, 255, 0.16);
+
+  /* Medusa Card & Control Elevation Shadows (Dark) */
+  --medusa-elevation-card-rest:
+    0px -1px 0px 0px rgba(255, 255, 255, 0.06),
+    0px 0px 0px 1px rgba(255, 255, 255, 0.06),
+    0px 0px 0px 1px rgba(39, 39, 42, 1),
+    0px 1px 2px 0px rgba(0, 0, 0, 0.32),
+    0px 2px 4px 0px rgba(0, 0, 0, 0.32);
+  --medusa-elevation-card-hover:
+    0px -1px 0px 0px rgba(255, 255, 255, 0.1),
+    0px 0px 0px 1px rgba(255, 255, 255, 0.1),
+    0px 0px 0px 1px rgba(39, 39, 42, 1),
+    0px 1px 4px 0px rgba(0, 0, 0, 0.48),
+    0px 2px 8px 0px rgba(0, 0, 0, 0.48);
+  --medusa-button-neutral:
+    0px -1px 0px 0px rgba(255, 255, 255, 0.06),
+    0px 0px 0px 1px rgba(255, 255, 255, 0.08),
+    0px 1px 2px 0px rgba(0, 0, 0, 0.24);
+
+  --es-brand: #ff7847;
+  --es-brand-hover: #ff8e63;
+  --es-brand-soft: rgba(255, 108, 55, 0.14);
+  --es-brand-border: rgba(255, 108, 55, 0.34);
+
+  --medusa-tag-neutral-bg: rgba(255, 255, 255, 0.07);
+  --medusa-tag-neutral-border: rgba(255, 255, 255, 0.09);
+  --medusa-tag-neutral-text: #d4d4d8;
+
+  --medusa-tag-orange-bg: #431407;
+  --medusa-tag-orange-border: #7c2d12;
+  --medusa-tag-orange-text: #fdba74;
+
+  --medusa-tag-blue-bg: #172554;
+  --medusa-tag-blue-border: #1e3a8a;
+  --medusa-tag-blue-text: #93c5fd;
+
+  --medusa-tag-green-bg: #022c22;
+  --medusa-tag-green-border: #064e3b;
+  --medusa-tag-green-text: #34d399;
+
+  --medusa-tag-purple-bg: #2e1065;
+  --medusa-tag-purple-border: #5b21b6;
+  --medusa-tag-purple-text: #c4b5fd;
+
+  --vp-c-bg: var(--medusa-bg-base);
+  --vp-c-bg-alt: var(--medusa-bg-subtle);
+  --vp-c-bg-elv: var(--medusa-bg-component);
+  --vp-c-bg-soft: var(--medusa-bg-component);
+
+  --vp-c-border: var(--medusa-border-base);
+  --vp-c-divider: var(--medusa-border-base);
+  --vp-c-gutter: var(--medusa-border-base);
+
+  --vp-c-text-1: var(--medusa-fg-base);
+  --vp-c-text-2: var(--medusa-fg-subtle);
+  --vp-c-text-3: var(--medusa-fg-muted);
+
+  --vp-c-brand-1: #ff7847;
+  --vp-c-brand-2: #ff8e63;
+  --vp-c-brand-3: #ff6c37;
+  --vp-c-brand-soft: var(--es-brand-soft);
+
+  --vp-code-block-bg: #18181b;
+  --vp-code-tab-bg: #141417;
+  --vp-code-tab-active-bar-color: var(--es-brand);
+  --vp-code-copy-code-bg: #27272a;
+  --vp-code-copy-code-hover-bg: #3f3f46;
+  --vp-code-copy-code-border-color: var(--medusa-border-base);
+  --vp-code-line-highlight-color: rgba(255, 108, 55, 0.12);
+}
+
+/* ==========================================================================
+   Global Typography & Surface Refinement
+   ========================================================================== */
+body {
+  font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  -webkit-font-smoothing: antialiased;
+  letter-spacing: -0.006em;
+}
+
+/* Refined Minimal Scrollbars (Sidebar, Code Blocks, Tables) */
+.VPSidebar,
+.vp-doc div[class*='language-'] pre,
+.VPLocalSearchBox .results {
+  scrollbar-width: thin;
+  scrollbar-color: var(--medusa-border-strong) transparent;
+}
+
+.VPSidebar::-webkit-scrollbar,
+.vp-doc div[class*='language-'] pre::-webkit-scrollbar,
+.VPLocalSearchBox .results::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.VPSidebar::-webkit-scrollbar-track,
+.vp-doc div[class*='language-'] pre::-webkit-scrollbar-track,
+.VPLocalSearchBox .results::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.VPSidebar::-webkit-scrollbar-thumb,
+.vp-doc div[class*='language-'] pre::-webkit-scrollbar-thumb,
+.VPLocalSearchBox .results::-webkit-scrollbar-thumb {
+  background-color: var(--medusa-border-base);
+  border-radius: 999px;
+}
+
+.VPSidebar:hover::-webkit-scrollbar-thumb,
+.vp-doc div[class*='language-'] pre:hover::-webkit-scrollbar-thumb {
+  background-color: var(--medusa-border-strong);
+}
+
+/* Top Navbar — Crisp 1px Medusa border & frosted glass */
+.VPNavBar {
+  border-bottom: 1px solid var(--medusa-border-base) !important;
+  background-color: color-mix(in srgb, var(--medusa-bg-base) 88%, transparent) !important;
+  backdrop-filter: blur(12px);
+}
+
+.VPNavBar.has-sidebar .content-body,
+.VPNavBar .divider {
+  background-color: transparent !important;
+}
+
+.VPNavBar .divider-line {
+  display: none !important;
+}
+
+.VPNavBarTitle .title {
+  font-weight: 600;
+  font-size: 15px;
+  letter-spacing: -0.015em;
+}
+
+.VPNavBarMenuLink {
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  color: var(--medusa-fg-subtle) !important;
+  transition: color 0.15s ease !important;
+}
+
+.VPNavBarMenuLink:hover,
+.VPNavBarMenuLink.active {
+  color: var(--medusa-fg-base) !important;
+}
+
+.VPNavBarMenuLink.active {
+  position: relative;
+}
+
+.VPNavBarMenuLink.active::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background-color: var(--es-brand);
+}
+
+/* Search Pill (`Ctrl K` / `Cmd K`) — Medusa CommandBar input aesthetic */
+.DocSearch-Button {
+  height: 32px !important;
+  border-radius: 8px !important;
+  padding: 0 10px !important;
+  background: var(--medusa-bg-subtle) !important;
+  border: 1px solid var(--medusa-border-base) !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03) !important;
+  transition: border-color 0.15s ease, background 0.15s ease !important;
+}
+
+.DocSearch-Button:hover {
+  border-color: var(--medusa-border-strong) !important;
+  background: var(--medusa-bg-hover) !important;
+}
+
+.DocSearch-Button-Placeholder {
+  font-size: 12.5px !important;
+  color: var(--medusa-fg-muted) !important;
+}
+
+.DocSearch-Button-Keys {
+  min-width: auto !important;
+}
+
+/* ==========================================================================
+   Left Sidebar — Recessed `--bg-subtle` & Clean Pill Active States
+   ========================================================================== */
+.VPSidebar {
+  background-color: var(--medusa-bg-subtle) !important;
+  border-right: 1px solid var(--medusa-border-base) !important;
+  padding-top: calc(var(--vp-nav-height) + 16px) !important;
+}
+
+@media (min-width: 960px) {
+  .VPNavBar.has-sidebar .title {
+    border-bottom: none !important;
+  }
+}
+
+.VPSidebarItem.level-0 {
+  padding-bottom: 14px !important;
+}
+
+.VPSidebarItem.level-0 > .item > .text {
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.01em;
+  color: var(--medusa-fg-base) !important;
+}
+
+.VPSidebarItem.level-1 > .item {
+  border-radius: 6px;
+  margin: 1px 0;
+  padding: 4px 10px !important;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.VPSidebarItem.level-1 > .item > .link > .text {
+  font-size: 13px !important;
+  font-weight: 450 !important;
+  line-height: 1.45 !important;
+  color: var(--medusa-fg-subtle) !important;
+}
+
+.VPSidebarItem.level-1 > .item:hover {
+  background-color: var(--medusa-bg-hover);
+}
+
+.VPSidebarItem.level-1 > .item:hover > .link > .text {
+  color: var(--medusa-fg-base) !important;
+}
+
+.VPSidebarItem.level-1.is-active > .item {
+  background-color: var(--medusa-bg-hover);
+  box-shadow: inset 2px 0 0 0 var(--es-brand);
+}
+
+.dark .VPSidebarItem.level-1.is-active > .item {
+  background-color: rgba(255, 255, 255, 0.06);
+}
+
+.VPSidebarItem.level-1.is-active > .item > .link > .text {
+  color: var(--medusa-fg-base) !important;
+  font-weight: 600 !important;
+}
+
+/* ==========================================================================
+   Right-Hand "On this page" Sticky Table of Contents
+   ========================================================================== */
+.VPDocAsideOutline .outline-title {
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.01em !important;
+  color: var(--medusa-fg-base) !important;
+}
+
+.VPDocAsideOutline .outline-link {
+  font-size: 12.5px !important;
+  line-height: 26px !important;
+  color: var(--medusa-fg-muted) !important;
+}
+
+.VPDocAsideOutline .outline-link:hover,
+.VPDocAsideOutline .outline-link.active {
+  color: var(--medusa-fg-base) !important;
+}
+
+.VPDocAsideOutline .outline-marker {
+  background-color: var(--es-brand) !important;
+  width: 2px !important;
+}
+
+/* ==========================================================================
+   Document Content Typography — Crisp Medusa Hierarchy
+   ========================================================================== */
+.VPDoc .container > .content {
+  padding-top: 28px !important;
+}
+
+.vp-doc h1 {
+  font-size: 30px !important;
+  line-height: 1.25 !important;
+  font-weight: 650 !important;
+  letter-spacing: -0.024em !important;
+  color: var(--medusa-fg-base);
+  margin-bottom: 12px !important;
+}
+
+.vp-doc h2 {
+  font-size: 21px !important;
+  line-height: 1.35 !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.016em !important;
+  border-top: 1px solid var(--medusa-border-base) !important;
+  padding-top: 24px !important;
+  margin-top: 40px !important;
+  margin-bottom: 14px !important;
+}
+
+.vp-doc h3 {
+  font-size: 16.5px !important;
+  line-height: 1.4 !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.01em !important;
+  margin-top: 28px !important;
+  margin-bottom: 10px !important;
+}
+
+.vp-doc p,
+.vp-doc li {
+  font-size: 14.5px !important;
+  line-height: 1.68 !important;
+  color: var(--medusa-fg-subtle);
+}
+
+.vp-doc strong {
+  color: var(--medusa-fg-base);
+  font-weight: 600;
+}
+
+.vp-doc a {
+  color: var(--medusa-fg-base);
+  text-decoration: underline;
+  text-decoration-color: var(--medusa-border-strong);
+  text-underline-offset: 3px;
+  font-weight: 500;
+  transition: color 0.15s ease, text-decoration-color 0.15s ease;
+}
+
+.vp-doc a:hover {
+  color: var(--es-brand);
+  text-decoration-color: var(--es-brand);
+}
+
+/* Inline Code Chips — Medusa UI `<Code>` component look */
+.vp-doc :not(pre) > code {
+  font-family: var(--vp-font-family-mono);
+  font-size: 12.5px !important;
+  font-weight: 500;
+  padding: 2px 6px !important;
+  border-radius: 5px !important;
+  background-color: var(--medusa-tag-neutral-bg) !important;
+  border: 1px solid var(--medusa-tag-neutral-border) !important;
+  color: var(--medusa-fg-base) !important;
+}
+
+/* ==========================================================================
+   Code Blocks & Tabbed Code Groups — Framed Medusa Code Cards
+   ========================================================================== */
+.vp-doc div[class*='language-'] {
+  border-radius: 10px !important;
+  border: 1px solid var(--medusa-border-base) !important;
+  background-color: var(--vp-code-block-bg) !important;
+  margin: 18px 0 !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+}
+
+.dark .vp-doc div[class*='language-'] {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03), 0 2px 4px rgba(0, 0, 0, 0.22);
+}
+
+.vp-doc div[class*='language-'] code {
+  font-size: 13px !important;
+  line-height: 1.62 !important;
+}
+
+.vp-doc .vp-code-group .tabs {
+  border-radius: 10px 10px 0 0 !important;
+  background-color: var(--vp-code-tab-bg) !important;
+  border: 1px solid var(--medusa-border-base) !important;
+  border-bottom: none !important;
+  margin-right: 0 !important;
+  margin-left: 0 !important;
+}
+
+.vp-doc .vp-code-group .tabs label {
+  font-family: var(--vp-font-family-mono);
+  font-size: 12px !important;
+  font-weight: 500 !important;
+}
+
+.vp-doc .vp-code-group div[class*='language-'] {
+  border-top-left-radius: 0 !important;
+  border-top-right-radius: 0 !important;
+  margin-top: 0 !important;
+}
+
+/* ==========================================================================
+   Callouts / Admonitions — Clean Medusa Alert Cards
+   ========================================================================== */
+.vp-doc .custom-block {
+  border-radius: 10px !important;
+  border: 1px solid var(--medusa-border-base) !important;
+  background-color: var(--medusa-bg-subtle) !important;
+  padding: 14px 16px !important;
+  margin: 20px 0 !important;
+  font-size: 13.5px !important;
+}
+
+.vp-doc .custom-block .custom-block-title {
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.01em;
+  color: var(--medusa-fg-base) !important;
+  margin-bottom: 4px;
+}
+
+.vp-doc .custom-block.tip {
+  border-left: 3px solid #10b981 !important;
+}
+
+.vp-doc .custom-block.info {
+  border-left: 3px solid #3b82f6 !important;
+}
+
+.vp-doc .custom-block.warning {
+  border-left: 3px solid #f59e0b !important;
+}
+
+.vp-doc .custom-block.danger {
+  border-left: 3px solid #ef4444 !important;
+}
+
+/* ==========================================================================
+   Parameter & API Reference Tables — Structured Medusa Data Table
+   ========================================================================== */
+.vp-doc table {
+  display: table !important;
+  width: 100% !important;
+  border-collapse: separate !important;
+  border-spacing: 0 !important;
+  border: 1px solid var(--medusa-border-base) !important;
+  border-radius: 10px !important;
+  overflow: hidden !important;
+  margin: 20px 0 !important;
+  font-size: 13.5px !important;
+}
+
+.vp-doc tr {
+  background-color: transparent !important;
+  border-top: none !important;
+}
+
+.vp-doc thead tr {
+  background-color: var(--medusa-bg-subtle) !important;
+}
+
+.vp-doc th {
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  text-transform: none !important;
+  letter-spacing: 0.005em;
+  color: var(--medusa-fg-base) !important;
+  background-color: var(--medusa-bg-subtle) !important;
+  border: none !important;
+  border-bottom: 1px solid var(--medusa-border-base) !important;
+  padding: 10px 14px !important;
+  text-align: left;
+}
+
+.vp-doc td {
+  border: none !important;
+  border-bottom: 1px solid var(--medusa-border-base) !important;
+  padding: 10px 14px !important;
+  color: var(--medusa-fg-subtle) !important;
+  vertical-align: top;
+}
+
+.vp-doc tbody tr:last-child td {
+  border-bottom: none !important;
+}
+
+.vp-doc tbody tr:hover td {
+  background-color: color-mix(in srgb, var(--medusa-bg-hover) 55%, transparent);
+}
+
+/* ==========================================================================
+   Previous / Next Page Navigation Cards — Medusa Elevation Style
+   ========================================================================== */
+.VPDocFooter .prev-next {
+  border-top: 1px solid var(--medusa-border-base) !important;
+  padding-top: 24px !important;
+}
+
+.VPDocFooter .pager-link {
+  border-radius: 10px !important;
+  border: none !important;
+  background-color: var(--medusa-bg-component) !important;
+  box-shadow: var(--medusa-elevation-card-rest) !important;
+  padding: 14px 16px !important;
+  transition: box-shadow 0.16s ease, transform 0.16s ease !important;
+}
+
+.VPDocFooter .pager-link:hover {
+  box-shadow: var(--medusa-elevation-card-hover) !important;
+  transform: translateY(-1px);
+}
+
+.VPDocFooter .pager-link .desc {
+  font-size: 11.5px !important;
+  color: var(--medusa-fg-muted) !important;
+}
+
+.VPDocFooter .pager-link .title {
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  color: var(--medusa-fg-base) !important;
+}
+
+/* ==========================================================================
+   Custom Medusa Components (Cards, Grids, Lead Subtitle, Install Bar)
+   ========================================================================== */
+.es-lead {
+  font-size: 16px !important;
+  line-height: 1.65 !important;
+  color: var(--medusa-fg-subtle) !important;
+  margin-top: 4px !important;
+  margin-bottom: 24px !important;
+}
+
+.es-section-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--vp-font-family-mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--medusa-fg-muted);
+  background: var(--medusa-tag-neutral-bg);
+  border: 1px solid var(--medusa-tag-neutral-border);
+  border-radius: 999px;
+  padding: 3px 10px;
+  margin-bottom: 12px;
+}
+
+.es-section-eyebrow .dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--es-brand);
+}
