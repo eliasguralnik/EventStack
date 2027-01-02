@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/eliasguralnik/EventStack/main/assets/banner.png" alt="EventStack — Modular Async Python Framework" width="100%" />
+</p>
+
 # EventStack
 
 Build modular Python applications with async messaging, RPC and server-sent events.
